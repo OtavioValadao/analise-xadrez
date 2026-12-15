@@ -5,13 +5,50 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## Novidades da V3.2
+- **Tabuleiro novo**: as peças deslizam (o mesmo elemento vai da casa de origem à de destino), capturas
+  esmaecem, roque move rei e torre juntos, promoção com seletor dentro do tabuleiro; toque, arrastar e
+  clique, teclado (setas + Enter) e anúncio do lance para leitor de tela. Só muda o que mudou na posição.
+  Respeita “reduzir movimento” do sistema e tem opção para desligar animações; três paletas de cores.
+- **Explicações em linguagem humana**: o que aconteceu, por que importou, a ameaça, a ideia certa e a lição,
+  sem casas nem números do motor no texto principal (ficam em “Detalhes técnicos”). Distingue erro tático,
+  peça desprotegida, rei vulnerável, desenvolvimento, oportunidade de ataque, conversão, tempo e outros,
+  com frases ajustadas ao rating.
+- **Galope, o treinador**: mascote próprio (cabeça de cavalo de xadrez com cachecol), com expressões para
+  explicar, comemorar, alertar, incentivar, apresentar e mostrar progresso. Aparece só nos momentos
+  importantes; apresentação curta na primeira visita, com “Pular” e “Não mostrar mensagens”.
+- **Treino interativo**: contexto da partida → pergunta de observação tocando no tabuleiro (peça em perigo,
+  ameaça do adversário, peça indefesa, garfo, cravada, qual peça desenvolver) → lance → avaliação →
+  explicação → consequência no tabuleiro (seu lance contra a melhor ideia, lance a lance) → explorar
+  livremente com desfazer/refazer → próxima. Opção “Com relógio”.
+- **Plano por métrica**: as três áreas do ciclo do diagnóstico viram exercícios concretos (garfos, cravadas,
+  ataques descobertos, peças indefesas, mates, roque, defesa, decisões com relógio, finais…), detectados nas
+  posições das suas partidas. Um foco por dia (domingo é revisão), cerca de 60% da sessão na área do dia,
+  20% nas outras áreas e 20% em revisões. A dificuldade sobe ou desce pelo acerto de primeira na área.
+  Uma área sai do ciclo só com melhora comprovada: 80% de primeira em 15 tentativas **e** menos gravidade
+  no diagnóstico das partidas novas. O treinador diz por que cada área foi escolhida, e cada exercício
+  mostra o seu motivo. Painel em Evolução › Plano.
+- **Review guiado**: a partir de qualquer partida analisada ou da lista de derrotas. O treinador apresenta
+  os momentos decisivos, pergunta o que você faria antes de mostrar a resposta, compara, explica, aponta o
+  padrão, mostra se ele voltou depois e cria exercícios parecidos de outras partidas. A análise livre continua.
+- **Interface mais limpa**: no visualizador vêm primeiro tabuleiro, navegação, avaliação e a explicação do
+  lance; resumo, lista de lances, gráfico e momentos críticos ficam abaixo, recolhíveis. No celular a
+  explicação começa resumida e abre com um toque. Cores revistas para contraste WCAG AA.
+- **Correções da auditoria**: 429 longo interrompe tudo e respeita o prazo inteiro; 429 sem `Retry-After`
+  não é repetido na hora; erros de perfil e estatísticas propagam; falha do motor no treino não conta como
+  erro, deixa avançar e não mexe no domínio nem na repetição espaçada; tarefas de uma sessão de usuário
+  antiga conferem a sessão antes de gravar.
+
 ## O que faz
 - **Sincronização automática** ao abrir, a cada 10 minutos e quando a aba volta ao foco. O mês atual e o
   anterior são consultados de novo conforme o `Cache-Control` da API (entre 10 min e 12 h); meses fechados
   são revalidados raramente (7 a 30 dias, no máximo 2 por vez). Partidas já salvas são atualizadas
   (rating, resultado, precisão oficial) sem nova análise; se o PGN mudar, a partida é reanalisada.
-  Erros 429 e 5xx são repetidos com espera (respeitando `Retry-After`), cada consulta tem tempo limite
-  de 20 s e um mês que falha não é marcado como sincronizado.
+  Erros 5xx são repetidos com espera; um 429 com `Retry-After` curto (até 10 s) é esperado ali mesmo, e um
+  mais longo interrompe a sincronização inteira e só tenta de novo no prazo pedido, sem teto artificial
+  (sem `Retry-After`, a pausa padrão é de 60 s). Erros do perfil e das estatísticas também interrompem.
+  Cada consulta tem tempo limite de 20 s; um mês que falha não é marcado como sincronizado e a
+  sincronização com meses pendentes não conta como completa.
 - **Troca de usuário segura**: cada troca abre uma nova sessão lógica; consultas, gravações e análises da
   sessão anterior são canceladas e não alteram a tela nem os dados do novo perfil.
 - **Análise em segundo plano** com Stockfish 18 lite (WebAssembly), vários motores em paralelo,
@@ -66,15 +103,26 @@ Os dados ficam salvos no navegador (IndexedDB), separados por usuário; nada é 
 - Os testes automáticos usam uma API simulada com dados fictícios e um navegador headless (Chromium).
   A API real e aparelhos reais não foram testados neste ambiente; a instalação do PWA foi verificada
   apenas pelo manifesto, pelo service worker e pelo aviso de nova versão.
-- O tabuleiro não é operável por teclado casa a casa; quem usa teclado ou leitor de tela pode digitar o lance.
+- Os testes automáticos (pasta `tests/`) rodam em Chromium headless com API simulada e dados fictícios.
+  Celulares, tablets e leitores de tela reais **não** foram testados: larguras, toque, tema escuro,
+  movimento reduzido e CPU lenta são emulações do Chromium; o teclado virtual é aproximado reduzindo a
+  altura da janela. A acessibilidade foi verificada com axe-core (WCAG A/AA) e por inspeção dos rótulos.
+- O cabeçalho `Retry-After` só é legível se a API o expuser via CORS; quando não estiver disponível, o
+  app usa a pausa padrão de 60 s depois de um 429.
+- Os motivos táticos (garfo, cravada, descoberto, peça indefesa) são detectados por regras simples sobre a
+  posição e o melhor lance; sobrecarga de peças, casas fracas e estrutura de peões ainda não são detectadas
+  automaticamente, então o plano não cria exercícios específicos desses temas.
 
 ## Arquivos
 - `index.html`: estrutura, estilos e peças
 - `js/core.js`: armazenamento, migração, leitura de PGN, motor, análise e sincronização
 - `js/ui.js`: componentes, navegação, painel, lista de partidas, visualizador e resumo
-- `js/train.js`: treino adaptativo, domínio por tema, revisão de derrotas e academia de finais
+- `js/coach.js`: leitura da posição (ameaças, motivos táticos), frases em linguagem humana e o mascote
+- `js/train.js`: treinador interativo, sessão diária, domínio por tema, review guiado e academia de finais
+- `js/plan.js`: plano personalizado a partir do diagnóstico e painel de progresso
 - `js/dev.js`: análise, evolução, diagnóstico, diário, configurações, PWA e início
 - `sw.js`, `manifest.webmanifest`, `icons/`: instalação e uso sem internet
+- `tests/`: testes reproduzíveis (veja `tests/README.md`)
 - `chess.js`: chess.js 0.10.3 (BSD-2)
 - `stockfish-18-lite-single.js`, `.wasm`: Stockfish 18 lite (GPLv3)
 - `stockfish.js`: Stockfish 10 em JavaScript (GPLv3), usado só em navegadores sem WebAssembly
