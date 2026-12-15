@@ -1,0 +1,398 @@
+'use strict';
+/* Lance a Lance · núcleo: utilidades, armazenamento, PGN, motor, análise e sincronização */
+const LAL={};
+{
+/* ================= utilidades ================= */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>n==null||!isFinite(n)?'–':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const day=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fdate=ts=>new Date(ts).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'});
+const ftime=ts=>new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const ago=ts=>{const m=Math.round((Date.now()-ts)/6e4);return m<1?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.round(m/60)} h`:`há ${Math.round(m/1440)} d`};
+const keyOf=id=>{let h=5381;for(const c of String(id))h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)};
+const httpsOnly=u=>/^https:\/\//.test(u||'')?u:'';
+Object.assign(LAL,{$,esc,fmt,clamp,mean,sleep,day,fdate,ftime,ago,keyOf,httpsOnly});
+
+/* ================= constantes ================= */
+const API='https://api.chess.com/pub/player/';
+const SCHEMA=3;
+const ENG_WASM=typeof WebAssembly==='object'&&typeof WebAssembly.validate==='function'&&WebAssembly.validate(Uint8Array.of(0,97,115,109,1,0,0,0));
+const ENGINE_ID=ENG_WASM?'sf18-lite':'sf10-asm';
+const ENGINE_NAME=ENG_WASM?'Stockfish 18 lite':'Stockfish 10 (modo compatível)';
+const VAL={p:1,n:3,b:3,r:5,q:9,k:0};
+const NPV={p:0,n:3,b:3,r:5,q:9,k:0};
+const PH={o:'Abertura',m:'Meio-jogo',e:'Final'};
+const CLS={b:'Erro grave',m:'Erro',i:'Imprecisão'};
+const CLN={bullet:'Bullet',blitz:'Blitz',rapid:'Rápida',daily:'Diária'};
+const DRAWS=new Set(['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient']);
+const HOW={checkmated:'xeque-mate',resigned:'desistência',timeout:'tempo',abandoned:'abandono',agreed:'acordo',repetition:'repetição',stalemate:'afogamento',insufficient:'material insuficiente','50move':'50 lances',timevsinsufficient:'tempo e material',lose:'derrota',win:'vitória'};
+const PIECE={p:'peão',n:'cavalo',b:'bispo',r:'torre',q:'dama',k:'rei'};
+const TAGS={
+ deixou_peca:{n:'Peça sem defesa',d:'Depois do seu lance, a melhor resposta do adversário captura uma peça sua.',q:'Antes de mover: o que este lance deixa desprotegido?',lic:'Antes de cada lance, confira quais peças suas ficam sem defesa.',h:'Uma peça sua está em perigo. O que precisa de proteção?',como:['Antes de soltar a peça: o que fica desprotegido depois deste lance?','Conte atacantes e defensores de cada peça sua atacada.','Treine as posições deste tema.']},
+ tatica_perdida:{n:'Tática não vista',d:'O melhor lance era um xeque ou uma captura, e você jogou outra coisa perdendo vantagem.',q:'Quais são todos os xeques, capturas e ameaças desta posição?',lic:'Em toda posição com peças em contato, liste xeques e capturas antes de decidir.',h:'Há um lance forçado aqui: comece pelos xeques e capturas.',como:['Em cada lance, liste xeques, capturas e ameaças, dos dois lados.','Temas: garfo, cravada, espeto, ataque descoberto, desvio.','Resolva as posições deste tema sem pressa.']},
+ mate_permitido:{n:'Permitiu mate',d:'Depois do seu lance, o adversário passou a ter mate forçado.',q:'Quais xeques o adversário pode dar depois do meu lance?',lic:'Antes de atacar, verifique a segurança do seu rei: todos os xeques do adversário.',h:'Seu rei corre perigo. Que xeques o adversário tem?',como:['Antes de cada lance, veja todos os xeques que o adversário pode dar.','Evite abrir os peões do roque sem motivo; crie casa de fuga.','Padrões defensivos: mate de corredor e luft.']},
+ mate_perdido:{n:'Mate perdido',d:'Havia mate forçado em até 6 lances e o lance jogado deixou o mate escapar.',q:'O rei adversário tem casas de fuga? Que xeques eu tenho?',lic:'Quando o rei adversário está exposto, procure o mate antes de qualquer outra coisa.',h:'Existe mate forçado. Comece pelos xeques.',como:['Com o rei adversário exposto, procure primeiro os xeques.','Mates em 2 e 3: corredor, sufocado, Anastasia, dama e bispo.','Refaça os mates que você perdeu.']},
+ mate_lento:{n:'Mate mais lento',d:'Você manteve o mate, mas por um caminho mais longo que o mais curto.',q:'Entre os xeques possíveis, qual tira mais casas do rei?',lic:'Compare as finalizações: o mate mais curto economiza relógio e evita contragolpes.',h:'Há um mate mais rápido. Qual xeque tira mais casas do rei?',como:['Antes do xeque, compare as opções: qual fecha a rede mais rápido?','Mate curto economiza relógio e evita contragolpes.','Treine as finalizações.']},
+ pressa:{n:'Lance rápido demais',d:'Erro feito em poucos segundos, quando ainda havia tempo no relógio.',q:'Esta posição tem capturas ou xeques? Então vale pensar mais 5 segundos.',lic:'Em posições tensas, invista alguns segundos a mais antes de mover.',h:'Calma: olhe a posição inteira antes de decidir.',como:['Regra pessoal: havendo captura ou xeque possível, pense pelo menos 5 segundos.','Faça a checagem de segurança antes de mover.','Prefira ritmos com incremento enquanto ajusta o hábito.']},
+ apuro_tempo:{n:'Erro com pouco tempo',d:'Erro com menos de 10% do tempo inicial no relógio.',q:'Estou gastando tempo demais na abertura?',lic:'Distribua o relógio: chegue ao lance 20 com pelo menos 40% do tempo.',h:'Com pouco tempo, prefira o lance mais seguro.',como:['Gaste menos tempo na abertura com um repertório conhecido.','Meta: chegar ao lance 20 com pelo menos 40% do tempo.','Algumas partidas em ritmo mais lento para treinar o cálculo.']},
+ vitoria_escapou:{n:'Vitória que escapou',d:'Você chegou a mais de 90% de chance de vencer e não venceu.',q:'Com vantagem: dá para trocar peças e simplificar?',lic:'Com vantagem, simplifique: troque peças, elimine o contrajogo e confira as ameaças.',h:'Você está melhor. Qual lance mantém o controle sem riscos?',como:['Com vantagem, troque peças (não peões) e simplifique.','Numa posição ganha, verifique as ameaças antes de cada lance.','Finais básicos para converter: rei e peão, torre contra peões.']},
+ sem_roque:{n:'Rei no centro',d:'Sem roque nos primeiros 15 lances com as damas no tabuleiro.',q:'Meu rei está seguro? Já posso rocar?',lic:'Desenvolva as peças e roque cedo; o rei no centro vira alvo.',h:'Pense na segurança do seu rei.',como:['Desenvolva cavalos e bispos e roque até o lance 10.','Não mova a mesma peça duas vezes antes de desenvolver tudo.','Revise as aberturas com pior resultado.']}
+};
+const WT={deixou_peca:1.4,mate_permitido:1.5,tatica_perdida:1.2,mate_perdido:1.3,vitoria_escapou:1.2,apuro_tempo:.9,pressa:.9,mate_lento:.6,sem_roque:.7};
+const BANDS=[
+ {max:800,nome:'até 800',meta:800,g:{graves:1.5,acc:60,conv:60,mate:65},foco:['Não deixar peças desprotegidas.','Mates básicos: dama e rei contra rei, torre e rei contra rei.','Abertura por princípios: centro, peças para fora, roque até o lance 10.']},
+ {max:1200,nome:'800 a 1200',meta:1200,g:{graves:1.0,acc:68,conv:70,mate:75},foco:['Táticas básicas todo dia: garfo, cravada, espeto, ataque descoberto.','Verificação de xeques, capturas e ameaças antes de cada lance.','Mates em 1 e 2; mate com torre.']},
+ {max:1600,nome:'1200 a 1600',meta:1600,g:{graves:.6,acc:75,conv:80,mate:80},foco:['Calcular 2 a 3 lances quando houver capturas e xeques.','Finais essenciais: oposição, regra do quadrado, Lucena e Philidor.','Repertório pequeno e bem conhecido.']},
+ {max:2000,nome:'1600 a 2000',meta:2000,g:{graves:.35,acc:82,conv:85,mate:85},foco:['Planos de meio-jogo a partir da estrutura de peões.','Finais de torre e de peças menores.','Profilaxia: o que o adversário quer fazer?']},
+ {max:1e9,nome:'acima de 2000',meta:null,g:{graves:.2,acc:88,conv:90,mate:90},foco:['Preparação de aberturas com análise própria.','Cálculo longo com visualização.','Revisão profunda das derrotas.']}
+];
+Object.assign(LAL,{API,SCHEMA,ENG_WASM,ENGINE_ID,ENGINE_NAME,VAL,PH,CLS,CLN,DRAWS,HOW,PIECE,TAGS,WT,BANDS});
+
+/* ================= estado ================= */
+const S={user:'',profile:null,profAt:0,stats:null,games:new Map(),ana:new Map(),cfg:{months:6,limit:100,depth:14},months:{},train:{},tlog:[],log:{},acad:{},sess:null,lastSync:0,
+ sync:{state:'idle',text:'',p:null},route:{v:'painel'},ui:{cls:null,res:'all',rit:'all',cor:'all',q:'',n:40,sub:'padroes',tsub:'sessao',psub:'resumo',tagSel:'all',tema:'todos',repCor:'w'},view:null,offline:false,fresh:new Set(),storageWarned:false};
+const byKey=new Map();
+LAL.S=S;LAL.byKey=byKey;
+
+/* ================= armazenamento (IndexedDB) ================= */
+let idb=null;
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('lance-a-lance',1);r.onupgradeneeded=()=>{const d=r.result;for(const s of ['games','ana','kv'])if(!d.objectStoreNames.contains(s))d.createObjectStore(s)};r.onsuccess=()=>{idb=r.result;res(idb)};r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
+function txp(stores,mode,fn){return new Promise((res,rej)=>{if(!idb)return res();let t;try{t=idb.transaction(stores,mode)}catch(e){return rej(e)}t.oncomplete=()=>res();t.onerror=()=>rej(t.error||new Error('Falha ao gravar'));t.onabort=()=>rej(t.error||new Error('Gravação cancelada'));try{fn(t)}catch(e){try{t.abort()}catch(_){}rej(e)}})}
+const put=(store,k,v)=>txp(store,'readwrite',t=>t.objectStore(store).put(v,k));
+const putMany=(store,arr)=>arr.length?txp(store,'readwrite',t=>{const st=t.objectStore(store);arr.forEach(([k,v])=>st.put(v,k))}):Promise.resolve();
+const delMany=(store,keys)=>keys.length?txp(store,'readwrite',t=>{const st=t.objectStore(store);keys.forEach(k=>st.delete(k))}):Promise.resolve();
+function getAll(store){if(!idb)return Promise.resolve([]);return new Promise(res=>{try{const t=idb.transaction(store);const st=t.objectStore(store);const ks=st.getAllKeys(),vs=st.getAll();t.oncomplete=()=>res(ks.result.map((k,i)=>[k,vs.result[i]]));t.onerror=()=>res([])}catch(e){res([])}})}
+const clearAll=()=>txp(['games','ana','kv'],'readwrite',t=>['games','ana','kv'].forEach(s=>t.objectStore(s).clear()));
+function storageErr(e){
+ console.warn('armazenamento',e);
+ if(S.storageWarned)return;S.storageWarned=true;
+ const full=e&&(e.name==='QuotaExceededError'||/quota/i.test(e.message||''));
+ LAL.toast(full?'Armazenamento cheio neste aparelho. Libere espaço ou reduza o número de partidas analisadas nas configurações.':'Não foi possível salvar dados neste aparelho. O progresso pode se perder ao fechar.',{label:'Configurações',act:'cfg'});
+}
+const kv=(k,v)=>put('kv',k,v).catch(storageErr);
+const kvU=(k,v)=>kv(k+':'+S.user,v);
+Object.assign(LAL,{openDB,put,putMany,delMany,getAll,clearAll,kv,kvU,storageErr,idbOk:()=>!!idb});
+
+/* migração dos dados da versão 2 (chaves por id, treino global) para a 3 (chaves por usuário) */
+async function migrate(){
+ const K=Object.fromEntries(await getAll('kv'));if((K.schema||0)>=3)return K;
+ const user=K.user||'';const games=await getAll('games'),ana=await getAll('ana');
+ const gp=[],gd=[],idToKey=new Map();
+ for(const [k,g] of games){if(String(k).includes('|'))continue;const u=(g.user||user||'').toLowerCase();if(!u)continue;const nk=u+'|'+g.id;g.user=u;g.key=nk;gp.push([nk,g]);gd.push(k);idToKey.set(g.id,nk)}
+ const ap=[],ad=[];for(const [k,a] of ana){if(String(k).includes('|'))continue;ad.push(k);if(idToKey.has(k))ap.push([idToKey.get(k),a])}
+ try{
+  await putMany('games',gp);await putMany('ana',ap);await delMany('games',gd);await delMany('ana',ad);
+  if(user){
+   const tr={};for(const [id,s] of Object.entries(K.train||{})){const [gid,i]=id.split('#');const nk=idToKey.get(gid);if(!nk)continue;tr[nk+'#'+i]={ef:2.5,reps:s.box||0,int:[0,1,3,7,14,30,60][s.box||0]||0,due:s.due||0,ok:s.ok||0,fail:s.fail||0}}
+   const months={};for(const ym of Object.keys(K.fetched||{}))months[ym]={done:true,at:K.lastSync||0};
+   await putMany('kv',[['train:'+user,tr],['log:'+user,K.log||{}],['months:'+user,months],['profile:'+user,K.profile||null],['stats:'+user,K.stats||null],['lastSync:'+user,K.lastSync||0]]);
+  }
+  const cfg={...(K.cfg||{})};if(!cfg.depth||cfg.depth===12)cfg.depth=14;
+  await putMany('kv',[['cfg',cfg],['schema',3]]);await delMany('kv',['train','log','fetched','profile','stats','lastSync']);
+ }catch(e){storageErr(e)}
+ return Object.fromEntries(await getAll('kv'));
+}
+LAL.migrate=migrate;
+
+/* ================= PGN ================= */
+function headers(raw){const H={};raw.replace(/^\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]\s*$/gm,(_,k,v)=>{H[k]=v;return ''});return H}
+function material(ch){let m=0,q=0;for(const row of ch.board())for(const p of row)if(p){m+=NPV[p.type];if(p.type==='q')q++}return{m,q}}
+function phaseOf(ch,full){const {m,q}=material(ch);if(m<=26||(q===0&&m<=34))return 'e';if(full<=12)return 'o';return 'm'}
+function parseTC(tc){if(!tc||tc==='-'||tc.includes('/'))return{base:null,inc:0};const [b,i]=tc.split('+').map(Number);return{base:b,inc:i||0}}
+function clsOfTC(tc){const {base,inc}=parseTC(tc);if(base==null)return 'daily';const t=base+40*inc;return t<180?'bullet':t<600?'blitz':'rapid'}
+const parsedCache=new Map();
+function parseGame(raw){
+ if(parsedCache.has(raw))return parsedCache.get(raw);
+ let out=null;
+ try{
+  const H=headers(raw);
+  if(!(H.Variant&&!/standard/i.test(H.Variant))){
+   const body=raw.replace(/^\[.*\]\s*$/gm,'').trim();
+   const ch=new Chess();
+   if(!(H.SetUp==='1'&&H.FEN&&!ch.load(H.FEN))){
+    const toks=body.replace(/\([^()]*\)/g,' ').match(/\{[^}]*\}|[^\s{}]+/g)||[];
+    const plies=[];const tc=parseTC(H.TimeControl);let ok=true;
+    for(let t of toks){
+     if(t[0]==='{'){const m=/%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(t);if(m&&plies.length)plies[plies.length-1].clk=+m[1]*3600+ +m[2]*60+ +m[3];continue}
+     t=t.replace(/^\d+\.+/,'').replace(/[!?]+$/,'');if(!t||/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t)||/^\$\d+$/.test(t))continue;
+     const fen=ch.fen(),full=+fen.split(' ')[5],ph=phaseOf(ch,full);
+     const mv=ch.move(t,{sloppy:true});if(!mv){ok=false;break}
+     plies.push({fen,san:mv.san,u:mv.from+mv.to+(mv.promotion||''),c:mv.color,full,ph,flags:mv.flags});
+    }
+    if(ok){const last={w:tc.base,b:tc.base};plies.forEach(p=>{if(p.clk!=null){if(last[p.c]!=null)p.spent=Math.max(0,Math.round((last[p.c]-p.clk+tc.inc)*10)/10);last[p.c]=p.clk}});out={H,plies,final:ch.fen(),tc}}
+   }
+  }
+ }catch(e){out=null}
+ parsedCache.set(raw,out);return out;
+}
+function openingName(url,H){if(url){const seg=decodeURIComponent(url.split('/').pop()||'');const w=[];for(const x of seg.split('-')){if(/^\d/.test(x))break;w.push(x)}if(w.length&&!/^undefined$/i.test(w.join('')))return w.join(' ').replace(/\bs\b/g,"'s")}return (H&&(H.Opening||H.ECO))||'Abertura desconhecida'}
+function family(name){const m=/^(.*?\b(Defense|Defence|Opening|Game|Gambit|Attack|System))\b/.exec(name);return m?m[1]:name.split(' ').slice(0,2).join(' ')}
+function recFromJSON(g,u){
+ if(g.rules&&g.rules!=='chess')return null;if(!g.pgn)return null;
+ const w=g.white||{},b=g.black||{};const me=(w.username||'').toLowerCase()===u?'w':(b.username||'').toLowerCase()===u?'b':null;if(!me)return null;
+ const M=me==='w'?w:b,O=me==='w'?b:w;const res=M.result==='win'?'win':DRAWS.has(M.result)?'draw':'loss';
+ const id=g.url||g.uuid||keyOf(g.pgn);
+ const oa=g.accuracies&&typeof g.accuracies[me==='w'?'white':'black']==='number'?g.accuracies[me==='w'?'white':'black']:null;
+ return{key:u+'|'+id,id,user:u,ts:(g.end_time||0)*1000,cls:g.time_class||clsOfTC(g.time_control),tc:g.time_control||'',rated:!!g.rated,me,res,how:res==='win'?O.result:M.result,opp:O.username||'?',oelo:O.rating||null,elo:M.rating||null,opening:openingName(g.eco),url:httpsOnly(g.url),offAcc:oa,pgn:g.pgn};
+}
+function recFromPGN(raw,u){
+ const H=headers(raw);const me=(H.White||'').toLowerCase()===u?'w':(H.Black||'').toLowerCase()===u?'b':null;if(!me)return null;
+ if(H.Variant&&!/standard/i.test(H.Variant))return null;
+ const r=H.Result,res=r==='1/2-1/2'?'draw':(r==='1-0')===(me==='w')?'win':'loss';
+ const d=(H.UTCDate||H.Date||'').replace(/\./g,'-'),ts=Date.parse(d+'T'+(H.UTCTime||'12:00:00')+'Z')||Date.now();
+ const id=H.Link||keyOf(raw);
+ return{key:u+'|'+id,id,user:u,ts,cls:clsOfTC(H.TimeControl),tc:H.TimeControl||'',rated:true,me,res,how:'',opp:(me==='w'?H.Black:H.White)||'?',oelo:+(me==='w'?H.BlackElo:H.WhiteElo)||null,elo:+(me==='w'?H.WhiteElo:H.BlackElo)||null,opening:openingName(H.ECOUrl,H),url:httpsOnly(H.Link),offAcc:null,pgn:raw};
+}
+Object.assign(LAL,{headers,material,parseTC,clsOfTC,parseGame,openingName,family,recFromJSON,recFromPGN});
+
+/* ================= motor (Stockfish em Web Worker, com tempo limite e reinício) ================= */
+class Engine{
+ constructor(){this.start()}
+ start(){
+  this.h=null;this.fail=null;
+  this.w=new Worker(ENG_WASM?'stockfish-18-lite-single.js':'stockfish.js');
+  this.w.onmessage=e=>this.h&&this.h(String(e.data));
+  this.w.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();const f=this.fail;f&&f(new Error('O motor parou de responder'))};
+  this.ready=new Promise((res,rej)=>{const t=setTimeout(()=>{this.h=null;this.fail=null;rej(new Error('O motor não carregou a tempo'))},30000);this.fail=e=>{clearTimeout(t);this.h=null;this.fail=null;rej(e)};this.h=l=>{if(l.trim()==='readyok'){clearTimeout(t);this.h=null;this.fail=null;res()}}});
+  this.ready.catch(()=>{});
+  ['uci','setoption name Hash value 16','isready'].forEach(c=>this.w.postMessage(c));
+ }
+ async restart(){try{this.w.terminate()}catch(e){}this.start();await this.ready}
+ go(fen,depth,ms){
+  ms=ms||(ENG_WASM?10000:20000);
+  return new Promise((res,rej)=>{
+   let last={t:'cp',v:0,pv:[]},t2=null;
+   const done=(f,v)=>{clearTimeout(t1);clearTimeout(t2);this.h=null;this.fail=null;f(v)};
+   const t1=setTimeout(()=>{try{this.w.postMessage('stop')}catch(e){}t2=setTimeout(()=>done(rej,new Error('Tempo limite do motor')),2000)},ms);
+   this.fail=e=>done(rej,e);
+   this.h=l=>{
+    if(l.startsWith('info ')&&l.includes(' score ')&&!/ (upper|lower)bound/.test(l)&&!/ multipv [2-9]/.test(l)){const m=/score (cp|mate) (-?\d+)/.exec(l);const pv=/ pv (.+)$/.exec(l);if(m)last={t:m[1],v:+m[2],pv:pv?pv[1].trim().split(/\s+/).slice(0,10):last.pv}}
+    else if(l.startsWith('bestmove')){const b=l.split(/\s+/)[1];done(res,{...last,best:b&&b!=='(none)'?b:null})}
+   };
+   try{this.w.postMessage('position fen '+fen);this.w.postMessage('go depth '+depth)}catch(e){done(rej,e)}
+  });
+ }
+ kill(){this.dead=true;try{this.w.terminate()}catch(e){}}
+}
+async function evalPos(eng,fen,depth){
+ const ch=new Chess(fen),s=fen.split(' ')[1]==='w'?1:-1;
+ if(ch.in_checkmate())return{cp:-10000*s,mate:null,end:'mate',best:null,pv:[]};
+ if(ch.game_over())return{cp:0,mate:null,end:'draw',best:null,pv:[]};
+ let r;
+ try{r=await eng.go(fen,depth)}
+ catch(e){await eng.restart();r=await eng.go(fen,Math.max(8,depth-4),(ENG_WASM?15000:30000))}
+ return r.t==='mate'?{cp:null,mate:r.v*s,best:r.best,pv:r.pv}:{cp:r.v*s,mate:null,best:r.best,pv:r.pv};
+}
+const enc=e=>e.end==='mate'?(e.cp>0?10000:-10000):e.mate!=null?(e.mate>0?10000-e.mate:-10000-e.mate):clamp(e.cp,-8999,8999);
+const dec=v=>v>=9000?(v===10000?{cp:10000,mate:null,end:'mate'}:{cp:null,mate:10000-v}):v<=-9000?(v===-10000?{cp:-10000,mate:null,end:'mate'}:{cp:null,mate:-(10000+v)}):{cp:v,mate:null};
+const wp=cp=>50+50*(2/(1+Math.exp(-0.00368208*clamp(cp,-4000,4000)))-1);
+const cpOf=e=>e.mate!=null?(e.mate>0?10000-e.mate*10:-10000-e.mate*10):e.cp;
+const wpW=v=>wp(cpOf(dec(v)));
+function uciSan(fen,u){if(!u)return null;try{const ch=new Chess(fen);const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return m?m.san:null}catch(e){return null}}
+const vez=r=>`${fmt(r,2)} ${r>=2?'vezes':'vez'}`;LAL.vez=vez;
+const label=p=>p.full+(p.c==='w'?'. ':'... ')+p.san;
+Object.assign(LAL,{Engine,evalPos,enc,dec,wp,cpOf,wpW,uciSan,label});
+
+/* linha do motor em notação legível e consequência material */
+function playLine(fen,pv,max=8){
+ const ch=new Chess(fen);const me=ch.turn();const out=[];let mate=false,checks=0;
+ const bal=()=>{let s=0;for(const row of ch.board())for(const p of row)if(p)s+=(p.color===me?1:-1)*VAL[p.type];return s};
+ const b0=bal();const bals=[];
+ for(const u of (pv||[]).slice(0,max)){const fenNow=ch.fen();const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(!m)break;out.push({san:m.san,c:m.color,full:+fenNow.split(' ')[5]});if(m.san.includes('+'))checks++;bals.push(bal());if(ch.in_checkmate()){mate=true;break}}
+ let k=bals.length;if(!mate&&k>=2&&k%2===1)k--;const gain=k?bals[k-1]-b0:0;
+ return{moves:out,mate,gain,checks,len:out.length};
+}
+function lineText(moves,n=6){return moves.slice(0,n).map((m,i)=>(m.c==='w'?m.full+'. ':i===0?m.full+'... ':'')+m.san).join(' ')}
+function matName(g){g=Math.abs(g);return g>=8?'a dama':g>=5?'uma torre':g>=3?'uma peça':g>=2?'material':'um peão'}
+function evalTxt(e){if(!e)return '';if(e.end==='mate')return 'xeque-mate';if(e.mate!=null)return `mate em ${Math.abs(e.mate)}`;return (e.cp>0?'+':'')+fmt(e.cp/100,1)}
+Object.assign(LAL,{playLine,lineText,matName,evalTxt});
+
+/* explicação didática a partir das linhas reais do motor */
+function explain(o){
+ const out={best:'',played:'',key:''};
+ if(o.best&&o.pv&&o.pv.length){const L=playLine(o.fen,o.pv);const t=lineText(L.moves);
+  out.best=L.mate?`${esc(o.best)} leva a mate à força: ${esc(t)}.`:L.gain>=1?`${esc(o.best)} ganha ${matName(L.gain)}: ${esc(t)}.`:`${esc(o.best)} mantém a melhor posição. Linha principal: ${esc(t)}.`}
+ else if(o.best)out.best=`O melhor lance era ${esc(o.best)}.`;
+ if(o.san&&o.rpv&&o.rpv.length&&o.san!==o.best){const ch=new Chess(o.fen);const m=ch.move(o.san,{sloppy:true});
+  if(m){const L=playLine(ch.fen(),o.rpv);const t=lineText(L.moves);
+   out.played=L.mate?`Depois de ${esc(o.san)}, o adversário tem mate: ${esc(t)}.`:L.gain>=1?`Depois de ${esc(o.san)}, a resposta ${esc(L.moves[0]?.san||'')} ganha ${matName(L.gain)} para o adversário: ${esc(t)}.`:`Depois de ${esc(o.san)}, a melhor resposta é ${esc(L.moves[0]?.san||'')} e a sua chance de vencer cai ${o.drop||0} pontos.`}}
+ const tg=(o.tags||[])[0];out.key=tg?TAGS[tg].q:o.ph==='e'?'No final: o rei é uma peça forte. Ele está ativo?':'Antes de decidir: quais são as ameaças dos dois lados?';
+ return out;
+}
+LAL.explain=explain;
+
+/* ================= resumo de uma partida analisada ================= */
+function summarize(P,E,g){
+ const me=g.me;
+ const U=e=>me==='w'?e:{cp:e.cp==null?null:-e.cp,mate:e.mate==null?null:-e.mate,end:e.end,best:e.best};
+ const z=()=>({n:0,acc:0,b:0,m:0,i:0});
+ const S2={phase:{o:z(),m:z(),e:z()},errs:[],tags:{},mateCh:0,mateOk:0,acc:null,maxWp:0,moves:0,clk20:null,evalOpen:null,bestMoment:null,minWp:100};
+ const base=P.tc.base;let accSum=0,accN=0,userN=0,lastOpen=-1;
+ const tag=(t,o)=>{S2.tags[t]=(S2.tags[t]||0)+1;o&&o.tags.push(t)};
+ P.plies.forEach((p,i)=>{
+  if(p.ph==='o')lastOpen=i;
+  if(p.c!==me)return;
+  userN++;
+  if(userN===20&&base&&p.clk!=null)S2.clk20=p.clk/base;
+  const b=U(E[i]),a=U(E[i+1]);const wb=wp(cpOf(b)),wa=wp(cpOf(a));S2.maxWp=Math.max(S2.maxWp,wb);S2.minWp=Math.min(S2.minWp,wb);
+  const drop=Math.max(0,wb-wa),acc=clamp(103.1668*Math.exp(-0.04354*drop)-3.1669,0,100);
+  const Q=S2.phase[p.ph];Q.n++;Q.acc+=acc;accSum+=acc;accN++;
+  const cls=drop>=30?'b':drop>=20?'m':drop>=10?'i':null;if(cls)Q[cls]++;
+  const bestSan=uciSan(p.fen,E[i].best);
+  if(i>0&&(p.u===E[i].best||p.san===bestSan)){const prev=wp(cpOf(U(E[i-1])));const gain=wa-prev;if(gain>=15&&wa>=55&&(!S2.bestMoment||gain>S2.bestMoment.gain))S2.bestMoment={i,mv:label(p),san:p.san,gain:Math.round(gain),fen:p.fen,u:p.u,pv:E[i].pv||[],ph:p.ph}}
+  const o={i,mv:label(p),san:p.san,best:bestSan,u:p.u,bu:E[i].best,cls,drop:Math.round(drop),ph:p.ph,fen:p.fen,clk:p.clk??null,spent:p.spent??null,tags:[],pv:E[i].pv||[],rpv:E[i+1].pv||[]};
+  let keep=cls==='b'||cls==='m';
+  if(b.mate>0&&b.mate<=6){
+   S2.mateCh++;
+   if(a.end==='mate'||(a.mate>0&&a.mate<=b.mate-1))S2.mateOk++;
+   else{const kind=a.mate>0?'mate_lento':'mate_perdido';tag(kind,o);keep=true;o.n=b.mate;o.after=a.mate>0?a.mate:null}
+  }
+  if(cls==='b'||cls==='m'){
+   if(a.mate<0&&!(b.mate<0))tag('mate_permitido',o);
+   const ob=E[i+1].best;if(ob){const nx=new Chess(P.plies[i+1]?P.plies[i+1].fen:P.final);const pc=nx.get(ob.slice(2,4));if(pc&&pc.color===me&&NPV[pc.type]>=3)tag('deixou_peca',o)}
+   if(bestSan&&bestSan!==p.san&&/[x+#]/.test(bestSan)&&!o.tags.some(t=>t.startsWith('mate')))tag('tatica_perdida',o);
+   if(base&&p.spent!=null&&p.spent<(base>=600?5:base>=180?2.5:1)&&p.clk>base*.1)tag('pressa',o);
+   if(base&&p.clk!=null&&p.clk<Math.max(10,base*.1))tag('apuro_tempo',o);
+  }
+  if(keep)S2.errs.push(o);
+ });
+ if(lastOpen>=0&&E[lastOpen+1]){const e=U(E[lastOpen+1]);S2.evalOpen=clamp(cpOf(e),-1500,1500)}
+ S2.moves=userN;S2.maxWp=Math.round(S2.maxWp);S2.minWp=Math.round(S2.minWp);S2.acc=accN?accSum/accN:null;
+ if(S2.maxWp>=90&&g.res!=='win')S2.tags.vitoria_escapou=1;
+ if(P.plies.length>=30){const castled=P.plies.slice(0,30).some(p=>p.c===me&&/[kq]/.test(p.flags));if(!castled&&material(new Chess(P.plies[29].fen)).q===2)S2.tags.sem_roque=1}
+ S2.errs.sort((x,y)=>y.drop-x.drop);S2.errs=S2.errs.slice(0,16);
+ return S2;
+}
+LAL.summarize=summarize;
+function needsAnalysis(a){return !a||a.schema!==SCHEMA||a.engine!==ENGINE_ID||(a.depth||0)<S.cfg.depth}
+LAL.needsAnalysis=needsAnalysis;
+
+/* ================= fila de análise (vários motores em paralelo) ================= */
+const Q={running:false,engines:[],total:0,done:0,t0:0,stop:false,pos:0,posTotal:0,failed:new Map()};
+LAL.Q=Q;
+function poolSize(){const mem=navigator.deviceMemory||4;return clamp(Math.min((navigator.hardwareConcurrency||2)-1,mem<=2?1:mem<=4?2:4),1,4)}
+LAL.poolSize=poolSize;
+function myGames(){return [...S.games.values()].filter(g=>g.user===S.user).sort((a,b)=>b.ts-a.ts)}
+function analysed(){return myGames().filter(g=>{const a=S.ana.get(g.key);return a&&a.sum}).map(g=>({g,a:S.ana.get(g.key)}))}
+LAL.myGames=myGames;LAL.analysed=analysed;
+function queueList(){
+ const G=myGames().slice(0,S.cfg.limit>=9999?1e9:S.cfg.limit).filter(g=>(Q.failed.get(g.key)||0)<2&&parseGame(g.pgn));
+ const missing=G.filter(g=>!S.ana.get(g.key)),old=G.filter(g=>{const a=S.ana.get(g.key);return a&&needsAnalysis(a)});
+ return missing.concat(old);
+}
+LAL.queueList=queueList;
+async function runQueue(){
+ if(Q.running||!S.user)return;const list=queueList();if(!list.length){LAL.idleStatus();return}
+ const user=S.user;
+ Q.running=true;Q.stop=false;Q.total=list.length;Q.done=0;Q.t0=Date.now();Q.posTotal=list.reduce((s,g)=>s+parseGame(g.pgn).plies.length+1,0);Q.pos=0;
+ const n=Math.min(poolSize(),list.length);const finished=[];
+ try{
+  while(Q.engines.length<n)Q.engines.push(new Engine());
+  const live=[];
+  for(const e of Q.engines.slice(0,n)){try{await e.ready;live.push(e)}catch(err){try{await e.restart();live.push(e)}catch(_){}}}
+  if(!live.length)throw new Error('O motor não pôde ser iniciado neste navegador');
+  const depth=S.cfg.depth;
+  await Promise.all(live.map(async eng=>{
+   while(list.length&&!Q.stop&&S.user===user){
+    const g=list.shift();const P=parseGame(g.pgn);const fens=P.plies.map(p=>p.fen).concat(P.final);const E=[];
+    try{
+     eng.w.postMessage('ucinewgame');
+     for(const f of fens){if(Q.stop)return;E.push(await evalPos(eng,f,depth));Q.pos++;progress()}
+     const s=summarize(P,E,g);
+     const rec={schema:SCHEMA,engine:ENGINE_ID,depth,at:Date.now(),ev:E.map(enc),best:E.map(e=>e.best||''),sum:s};
+     await put('ana',g.key,rec);
+     S.ana.set(g.key,rec);Q.done++;finished.push(g);progress(true);
+    }catch(err){
+     console.warn('análise falhou',g.key,err);
+     if(err&&(err.name==='QuotaExceededError'||/quota/i.test(err.message||''))){storageErr(err);Q.stop=true;return}
+     Q.failed.set(g.key,(Q.failed.get(g.key)||0)+1);Q.pos+=Math.max(0,fens.length-E.length);
+     try{await eng.restart()}catch(_){return}
+    }
+   }
+  }));
+ }catch(e){console.error(e);LAL.setStatus('err',`Falha no motor: ${e.message}. Tentaremos de novo na próxima atualização.`)}
+ Q.running=false;
+ if(!Q.stop){LAL.idleStatus();LAL.onAnalysed&&LAL.onAnalysed(finished);LAL.scheduleRender(true)}
+}
+let lastP=0;
+function progress(force){
+ const now=Date.now();if(!force&&now-lastP<400)return;lastP=now;
+ const el=(now-Q.t0)/Math.max(1,Q.pos)*(Q.posTotal-Q.pos)/1000;
+ const rest=el<60?'menos de 1 min':el<3600?`~${Math.ceil(el/60)} min`:`~${(el/3600).toFixed(1)} h`;
+ LAL.setStatus('busy',`Analisando ${Q.done} de ${Q.total} partidas · ${rest}${S.offline?' · sem conexão com a API':''}`,Q.posTotal?Q.pos/Q.posTotal:0);
+ if(force)LAL.scheduleRender();
+}
+function stopQueue(){Q.stop=true;Q.engines.forEach(e=>e.kill());Q.engines=[];Q.running=false}
+Object.assign(LAL,{runQueue,stopQueue});
+
+/* ================= sincronização com a API ================= */
+let syncing=false,retryT=null;
+async function fetchJSON(url,tries=4){
+ let wait=0;
+ for(let k=0;;k++){
+  if(wait)await sleep(wait);
+  let r;
+  try{r=await fetch(url,{cache:'no-cache'})}
+  catch(e){if(k<1){wait=1500;continue}const er=new Error('Sem conexão com a API');er.offline=true;throw er}
+  if(r.ok){try{return await r.json()}catch(e){const er=new Error('Resposta inválida da API');er.status=r.status;throw er}}
+  if((r.status===429||r.status>=500)&&k<tries-1){
+   const ra=+r.headers.get('Retry-After');
+   wait=ra>0?ra*1000:(r.status===429?[20e3,40e3,60e3][k]:[2e3,6e3,15e3][k])||60e3;
+   LAL.setStatus('busy',r.status===429?`A API pediu uma pausa. Nova tentativa em ${Math.round(wait/1000)} s…`:`A API está instável (${r.status}). Nova tentativa em ${Math.round(wait/1000)} s…`);
+   continue;
+  }
+  const er=new Error('HTTP '+r.status);er.status=r.status;throw er;
+ }
+}
+LAL.fetchJSON=fetchJSON;
+function recentMonth(ym){const d=new Date(),p=new Date(d.getFullYear(),d.getMonth()-1,1);const f=x=>x.getFullYear()+'/'+String(x.getMonth()+1).padStart(2,'0');return ym>=f(p)}
+const encU=u=>encodeURIComponent(u);
+async function sync(manual){
+ if(syncing||!S.user)return;syncing=true;clearTimeout(retryT);
+ const u=S.user;let add=0,fails=0,skipped=0;
+ try{
+  LAL.setStatus('busy','Verificando sua conta…');
+  if(manual||!S.profile||Date.now()-(S.profAt||0)>6*36e5){
+   try{S.profile=await fetchJSON(API+encU(u));S.profAt=Date.now();kvU('profile',S.profile);kvU('profAt',S.profAt)}
+   catch(e){if(e.status===404){LAL.setStatus('err','Usuário não encontrado na API. Confira o nome nas configurações.');syncing=false;return}if(e.offline)throw e}
+   try{S.stats=await fetchJSON(API+encU(u)+'/stats');kvU('stats',S.stats)}catch(e){if(e.offline)throw e}
+   LAL.updMe&&LAL.updMe();
+  }
+  const arch=(await fetchJSON(API+encU(u)+'/games/archives')).archives||[];
+  const sel=(S.cfg.months>=999?arch:arch.slice(-S.cfg.months)).slice().reverse();
+  const todo=sel.filter(url=>{const ym=url.slice(-7);const m=S.months[ym];if(!m)return true;if(m.done&&!recentMonth(ym))return false;if(manual)return true;if(Date.now()-(m.at||0)<10*6e4){skipped++;return false}return true});
+  for(const [k,url] of todo.entries()){
+   if(S.user!==u)break;
+   const ym=url.slice(-7);
+   LAL.setStatus('busy',`Sincronizando ${ym.slice(5)}/${ym.slice(0,4)} (${k+1} de ${todo.length})…`,todo.length>1?k/todo.length:null);
+   let data;
+   try{data=await fetchJSON(url)}
+   catch(e){if(e.offline)throw e;if(e.status===404||e.status===410){S.months[ym]={done:true,at:Date.now(),n:0};continue}fails++;continue}
+   const batch=[];let n=0;
+   for(const g of data.games||[]){const r=recFromJSON(g,u);if(!r)continue;n++;if(!S.games.has(r.key))batch.push([r.key,r])}
+   try{await putMany('games',batch)}catch(e){storageErr(e);fails++;break}
+   const first=!S.lastSync;batch.forEach(([key,r])=>{S.games.set(key,r);byKey.set(keyOf(key),r);if(!first)S.fresh.add(key)});add+=batch.length;
+   S.months[ym]={done:!recentMonth(ym),at:Date.now(),n};
+   await kvU('months',S.months);
+   if(batch.length)LAL.scheduleRender();
+   await sleep(150);
+  }
+  if(S.user!==u){syncing=false;return}
+  S.lastSync=Date.now();kvU('lastSync',S.lastSync);S.offline=false;
+  if(fails){LAL.toast(`${fails} mês(es) não puderam ser baixados agora. Eles serão tentados de novo na próxima atualização.`);retryT=setTimeout(()=>sync(),5*6e4)}
+  if(add)LAL.toast(add===1?'1 partida nova encontrada.':`${add} partidas novas encontradas.`);
+  else if(manual&&!fails)LAL.toast('Tudo em dia. Nenhuma partida nova.');
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+ }catch(e){
+  console.warn(e);S.offline=!!e.offline;
+  LAL.setStatus('err',e.offline?'Sem conexão com a API. Mostrando dados salvos; nova tentativa em 1 minuto.':e.status===429?'A API limitou as consultas. Nova tentativa em 2 minutos.':`A API respondeu ${e.status||'com erro'}. Nova tentativa em 1 minuto.`);
+  retryT=setTimeout(()=>sync(),e.status===429?12e4:6e4);syncing=false;LAL.scheduleRender(true);runQueue();return;
+ }
+ syncing=false;LAL.scheduleRender(true);runQueue();if(!Q.running)LAL.idleStatus();
+}
+LAL.sync=sync;LAL.isSyncing=()=>syncing;LAL.recentMonth=recentMonth;
+}
