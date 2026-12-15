@@ -1,0 +1,53 @@
+# Testes do Lance a Lance
+
+Testes de ponta a ponta com Playwright (Chromium). Cada suíte sobe um servidor estático próprio com os
+arquivos do app e responde às chamadas da API de partidas com **dados fictícios** (`fixtures/games.json`,
+gerado por `fixtures/gen.js`). Nenhuma chamada vai para a API real.
+
+## Como rodar
+
+Requisitos: Node 18 ou mais novo e o Chromium do Playwright.
+
+```bash
+cd tests
+```
+
+```bash
+npm install
+```
+
+```bash
+npx playwright install chromium
+```
+
+```bash
+npm test
+```
+
+Para uma suíte só: `node board.js`, `node sync.js`, `node training.js`, `node ui.js` ou `node upgrade.js`
+(ou `node run.js board ui`). Cada suíte grava `results/<suíte>.json`; a de interface também grava capturas
+em `results/shots/` e o relatório do axe-core em `results/axe.json`. As suítes que analisam partidas levam de
+1 a 4 minutos cada (o Stockfish roda de verdade, em profundidade baixa para acelerar).
+
+`upgrade.js` usa a tag `v3.1.0` do git (`git fetch origin tag v3.1.0` se ela não existir no clone).
+
+## O que cada suíte cobre
+
+| Suíte | Cenários |
+|---|---|
+| `board.js` | lance por clique; a peça desliza (mesmo elemento); destinos; captura com saída discreta e sem duplicadas; roque curto e longo (rei e torre no mesmo quadro); en passant; promoção com seletor no tabuleiro, cancelamento e subpromoção; arrastar e soltar (e soltar na origem); toque (tela sensível emulada); desfazer/refazer; 60 posições em sequência rápida; navegação ida e volta; duração da animação e quadros sem travar; movimento reduzido; opção sem animação; teclado e anúncio para leitor de tela; tempo de atualização com CPU 4x mais lenta; memória |
+| `sync.js` | troca de usuário durante sincronização, análise e treino; precisão oficial sem reanálise; duplicadas; PGN alterado; API fora do ar; 429 curto, 429 longo (para tudo e respeita o prazo inteiro), 429 sem `Retry-After`; 503 persistente; 503 no perfil e 429 nas estatísticas; dados locais preservados |
+| `training.js` | sessão montada pelo diagnóstico e motivo de cada exercício; pergunta de observação; acerto de primeira, com dica e na segunda tentativa; explicação sem notação; consequências; explorar com desfazer/refazer; falha do motor; sessão retomada após recarregar; domínio; promoção digitada; dificuldade adaptativa; troca de área por melhora comprovada (e não sem ela); painel de progresso; review guiado com exercícios parecidos; mensagens do treinador desligadas |
+| `ui.js` | 320, 360, 390, 430, 768 px, desktop e paisagem, claro e escuro, sem rolagem lateral; barra inferior não cobre o tabuleiro; tabuleiro e navegação visíveis sem rolar no celular; explicação recolhível; áreas seguras; teclado virtual (aproximado); axe-core WCAG A/AA; rótulos para leitor de tela; navegação por teclado; movimento reduzido; resposta ao toque com CPU 4x mais lenta |
+| `upgrade.js` | instala a v3.1.0, usa o app, troca para a versão atual na mesma origem e confere que partidas, análises, treino, ciclo e configurações continuam lá, sem reanálise |
+
+## Limites (o que estes testes não provam)
+
+- Tudo roda em Chromium headless. Tamanhos de tela, toque, tema escuro, movimento reduzido e CPU lenta são
+  **emulações**; não houve teste em celular, tablet, Safari, Firefox ou leitor de tela reais.
+- O teclado virtual é aproximado reduzindo a altura da janela com o campo de lance focado.
+- Os tempos medidos dependem da máquina que roda o teste; os limites usados (16 ms por atualização com CPU
+  4x mais lenta, 100 ms do toque até o quadro pintado) servem para pegar regressões, não como garantia em
+  aparelhos reais.
+- A API real não é chamada: formatos e cabeçalhos seguem a documentação pública da API, simulados em
+  `lib/mock.js` e `lib/mock2.js`.

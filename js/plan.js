@@ -133,9 +133,9 @@ LAL.graduation=function(L,cyc){
 LAL.planIntro=function(){
  const st=state();if(!st)return null;
  if(!st.ids.length)return{mood:'orgulho',t:st.A.length<10?`Com ${st.A.length} partidas analisadas ainda não dá para apontar prioridades com segurança. Hoje o treino mistura as posições mais recentes.`:'Nenhuma área está fora da referência da sua faixa. O treino de hoje mantém o que você já faz bem.'};
- if(!st.focus)return{mood:'apresenta',t:'Domingo é dia de revisão: as posições que voltam hoje são das três áreas do seu ciclo e as que você errou na semana.'};
+ if(!st.focus)return{mood:'apresenta',short:'Hoje: revisão geral',t:'Domingo é dia de revisão: as posições que voltam hoje são das três áreas do seu ciclo e as que você errou na semana.'};
  const a=st.byK(st.focus);const d=drillOf(st.focus);const L=level(st.focus);
- return{mood:'apresenta',t:`Hoje vamos trabalhar ${AREA_TXT[st.focus]} porque ${reason(a)}.${d?` Exercício principal: ${d.n.toLowerCase()}.`:''}${L.t.n>=8?` Nível ${LVN[L.lv]}, pelo seu acerto de primeira na área (${fmt(L.t.first*100)}%).`:''}`,tip:d&&d.q};
+ return{mood:'apresenta',short:`Foco de hoje: ${AREA_TXT[st.focus]}`,t:`Hoje vamos trabalhar ${AREA_TXT[st.focus]} porque ${reason(a)}.${d?` Exercício principal: ${d.n.toLowerCase()}.`:''}${L.t.n>=8?` Nível ${LVN[L.lv]}, pelo seu acerto de primeira na área (${fmt(L.t.first*100)}%).`:''}`,tip:d&&d.q};
 };
 
 /* ---------- painel de progresso ---------- */
@@ -149,7 +149,7 @@ function recurring(k,A){/* erros da área nas partidas dos últimos 14 dias cont
 LAL.planPanel=function(){
  const st=state();if(!st)return '';const now=Date.now();const w0=wk0(now);
  const week=WK.map((d,i)=>{const t=w0+i*864e5;const k=st.pat[i]<0?null:st.ids[st.pat[i]%Math.max(1,st.ids.length)];const L=S.log[day(t)];
-  return `<div class="pw-d${i===st.dow?' on':''}${L&&L.n?' done':''}"><span class="sm">${d}</span><b>${k?esc(AREA_NAME[k].split(' ')[0]):'Revisão'}</b><i aria-label="${L&&L.n?L.n+' exercícios':'sem treino'}">${L&&L.n?ico('check','',12):''}</i></div>`}).join('');
+  return `<div role="listitem" class="pw-d${i===st.dow?' on':''}${L&&L.n?' done':''}"><span class="sm">${d}</span><b>${k?esc(AREA_NAME[k].split(' ')[0]):'Revisão'}</b><i role="img" aria-label="${L&&L.n?L.n+' exercícios':'sem treino'}">${L&&L.n?ico('check','',12):''}</i></div>`}).join('');
  const cards=st.ids.map((k,i)=>{const a=st.byK(k);const m=LAL.mastery(areaTest(k));const tw=trainIn(k,w0),tp=trainIn(k,w0-7*864e5,w0);const r=recurring(k,st.A);const d=drillOf(k);const s0=S.cycle&&S.cycle.sev&&S.cycle.sev[k];
   const evo=tw.first!=null&&tp.first!=null?Math.round((tw.first-tp.first)*100):null;
   return `<div class="pca${k===st.focus?' focus':''}"><div class="pca-h"><span class="st">${i+1}</span><b>${esc(AREA_NAME[k])}</b>${k===st.focus?'<span class="lvl b">foco de hoje</span>':''}</div>

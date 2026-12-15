@@ -1,0 +1,17 @@
+{
+  "name": "lance-a-lance-tests",
+  "private": true,
+  "description": "Testes reproduzíveis do Lance a Lance (Playwright + API simulada)",
+  "scripts": {
+    "test": "node run.js",
+    "board": "node board.js",
+    "sync": "node sync.js",
+    "training": "node training.js",
+    "ui": "node ui.js",
+    "upgrade": "node upgrade.js"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "^1.63.0"
+  }
+}

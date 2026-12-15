@@ -243,7 +243,7 @@ function cvCaption(){const C=TR.cv;const L=C.lines[C.mode];const x=L[C.i];const 
 function ctxLine(p){
  const o=p.o,g=p.g;const me=o.fen.split(' ')[1];let st='';
  if(p.a&&p.a.ev&&p.a.ev[o.i]!=null){const w=LAL.wpW(p.a.ev[o.i]);const m=me==='w'?w:100-w;st=m>=80?'Você estava ganhando.':m>=60?'Você estava melhor.':m>40?'A posição estava equilibrada.':m>20?'Você estava pior.':'A posição já era difícil.'}
- return `Partida contra ${esc(g.opp)} · ${fdate(g.ts)} · você de ${me==='w'?'brancas':'pretas'} · lance ${o.fen.split(' ')[5]}. ${st}${TR.src==='sessao'&&LAL.planWhy&&LAL.planWhy(p.id)?`<br><span class="ttag">${esc(LAL.planWhy(p.id))}</span>`:''}`;
+ return `<span class="tctx-g">Partida contra ${esc(g.opp)} · ${fdate(g.ts)} · você de ${me==='w'?'brancas':'pretas'} · lance ${o.fen.split(' ')[5]}. ${st}</span>${TR.src==='sessao'&&LAL.planWhy&&LAL.planWhy(p.id)?`<br><span class="ttag">${esc(LAL.planWhy(p.id))}</span>`:''}`;
 }
 function trainerHTML(p,ctx){
  const o=p.o,turn=o.fen.split(' ')[1]==='w'?'Brancas':'Pretas';
@@ -322,7 +322,7 @@ function parseTyped(fen,txt){
 
 function segs(){const t=S.ui.tsub;const L=[['sessao','Hoje'],['livre','Por tema'],['derrotas','Review guiado'],['revisao','Domínio'],['finais','Finais']];if(TR.set&&TR.set.kind==='jogo')L.splice(1,0,['jogo','Partida']);return `<div class="seg" role="tablist" aria-label="Seções do treino">${L.map(([k,n])=>`<button role="tab" data-tsub="${k}" aria-selected="${t===k}">${n}</button>`).join('')}</div>`}
 function streak(){const today=day(Date.now());let n=0;for(let d=new Date();;d.setDate(d.getDate()-1)){const k=day(d.getTime());if(S.log[k]?.n)n++;else if(k!==today)break;if(n>3650)break}return n}
-function setBar(G){return `<div class="sessbar" aria-label="Progresso">${G.ids.map(id=>`<i class="${id===TR.p?.id&&TR.done?(TR.res?.ok?'ok':'no'):G.res[id]===true?'ok':G.res[id]===false?'no':id===TR.p?.id?'cur':''}"></i>`).join('')}</div>`}
+function setBar(G){return `<div class="sessbar" role="img" aria-label="Progresso">${G.ids.map(id=>`<i class="${id===TR.p?.id&&TR.done?(TR.res?.ok?'ok':'no'):G.res[id]===true?'ok':G.res[id]===false?'no':id===TR.p?.id?'cur':''}"></i>`).join('')}</div>`}
 function runSet(head){
  const G=TR.set;const next=G.ids.find(id=>!(id in G.res));
  if(G.kind==='derrota'&&!G.started&&!Object.keys(G.res).length){}else if(!(TR.p&&TR.src===G.kind)){const p=next&&pById(next);if(p)load(p,G.kind);else resetTrainer()}
@@ -361,8 +361,9 @@ VIEWS.treino=function(){
   return head+kpis+`<div class="card"><h2>Sessão concluída ${ico('check','',20)}</h2><p class="mut" style="margin-top:6px">${info.first} de primeira · ${info.ok} certas no total · ${info.total} posições. ${info.ok===info.total?'Excelente!':'As que você errou voltam em poucos minutos e de novo nos próximos dias.'}</p><div class="sessbar" style="margin:12px 0">${info.marks}</div>${Object.keys(tg).length?`<p class="sm"><b>Temas treinados:</b> ${Object.keys(tg).map(t=>`<span class="tag">${esc(TAGS[t].n)} · ${tg[t]}</span>`).join(' ')}</p>`:''}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-tsub="livre">Treinar mais por tema</button>${all.some(difficult)?`<button class="btn" data-tema="dificeis" data-tsub="livre">Revisar as difíceis</button>`:''}<button class="btn" data-tsub="finais">${ico('book')}Estudar finais</button></div></div>`;
  }
  const pi=info.done===0&&LAL.planIntro?LAL.planIntro():null;
- const intro=pi?`<div class="planintro">${LAL.coach(pi.mood,pi.t+(pi.tip?' '+pi.tip:''),{size:44})}<a class="lnk sm" href="#plano" data-k="psub" data-sub="plano">Ver o plano da semana</a></div>`:'';
- return head+intro+trainerHTML(TR.p,{head:`${s.ids.indexOf(TR.p.id)+1} de ${s.ids.length} · `,bar:`<div class="sessbar" aria-label="${info.done} de ${info.total}">${info.marks}</div>`})+kpis;
+ /* no celular o motivo do dia fica recolhido para o tabuleiro aparecer inteiro */
+ const intro=pi?`<details class="planintro"${innerWidth>860?' open':''}><summary>${LAL.mascot('apresenta',28)}<span>${esc(pi.short||'Por que estas posições')}</span><span class="sm mut">por quê?</span></summary>${LAL.coach(pi.mood,pi.t+(pi.tip?' '+pi.tip:''),{size:44})}<a class="lnk sm" href="#plano" data-k="psub" data-sub="plano">Ver o plano da semana</a></details>`:'';
+ return head+intro+trainerHTML(TR.p,{head:`${s.ids.indexOf(TR.p.id)+1} de ${s.ids.length} · `,bar:`<div class="sessbar" role="img" aria-label="${info.done} de ${info.total}">${info.marks}</div>`})+kpis;
 };
 AFTER.treino=()=>{if(S.ui.tsub==='finais'){drawAcademy();return}if(TR.p&&$('#tbd')){drawTrainer();if(matchMedia('(max-height:520px) and (orientation:landscape)').matches)setTimeout(()=>$('.trn')?.scrollIntoView({block:'start'}),30);const f=$('#tmv');f&&f.addEventListener('submit',e=>{e.preventDefault();if(TR.done||TR.checking)return;const i=$('#tmvI');const u=parseTyped(TR.p.o.fen,i.value);if(!u){i.setAttribute('aria-invalid','true');LAL.toast('Lance inválido nesta posição.');return}i.value='';i.removeAttribute('aria-invalid');tryMove(u)})}};
 

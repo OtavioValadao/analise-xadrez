@@ -20,9 +20,9 @@
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#f3f5f8,#0d1014);--sf:light-dark(#ffffff,#151a20);--sf2:light-dark(#eef1f5,#1b2129);--sf3:light-dark(#e4e8ee,#232a33);
---line:light-dark(#e1e5eb,#252c35);--ink:light-dark(#121821,#e8edf3);--mut:light-dark(#5b6574,#8e99a8);--faint:light-dark(#8a94a3,#5f6a79);
---acc:#4c6fff;--acc2:light-dark(#e9eeff,#1d2540);--accink:light-dark(#2f53e6,#8ea6ff);
---win:light-dark(#1f9d63,#3ccf8e);--loss:light-dark(#e0483a,#ff6b5c);--draw:light-dark(#7b8696,#9aa5b4);--warn:light-dark(#c98a06,#f2b84b);--inac:light-dark(#b9a100,#e7d24a);
+--line:light-dark(#e1e5eb,#252c35);--ink:light-dark(#121821,#e8edf3);--mut:light-dark(#5b6574,#8e99a8);--faint:light-dark(#616a7a,#7a8596);
+--acc:#3b5bf0;--acc2:light-dark(#e9eeff,#1d2540);--accink:light-dark(#2f53e6,#8ea6ff);
+--win:light-dark(#136a42,#3ccf8e);--loss:light-dark(#b8301f,#ff6b5c);--draw:light-dark(#5d6878,#9aa5b4);--warn:light-dark(#7a5200,#f2b84b);--inac:light-dark(#b9a100,#e7d24a);
 --bl:#e6ebf0;--bd:#8197ad;--hl:rgba(255,210,80,.5);--mv:170ms;
 --r:14px;--sh:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
 --side:240px}
@@ -130,7 +130,7 @@ label.lb{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
 .side-dot.w{background:#fff}.side-dot.b{background:#222}
 .sev{font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
 .sev.bb{background:color-mix(in srgb,var(--loss) 15%,transparent);color:var(--loss)}
-.sev.mm{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.sev.mm{background:color-mix(in srgb,var(--warn) 12%,transparent);color:var(--warn)}
 /* board */
 .board{display:block;width:100%;height:auto;border-radius:8px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .board .l{fill:var(--bl)}.board .d{fill:var(--bd)}
@@ -337,7 +337,7 @@ details.sheet .moves{margin:0;border-top:1px solid var(--line);max-height:min(55
 .diag .v{font-size:20px;font-weight:800}
 .lvl.n{background:var(--sf2);color:var(--mut)}
 @media(max-width:1100px){
- .trn{grid-template-areas:"b" "a" "i" "x";grid-template-rows:none}
+ .trn{grid-template-areas:"b" "i" "a" "x";grid-template-rows:none}
 }
 @media(max-width:860px){
  .pg-h.slim>div:first-child{display:none}
@@ -345,6 +345,9 @@ details.sheet .moves{margin:0;border-top:1px solid var(--line);max-height:min(55
  .trn{gap:12px}
  .trn .tinfo p.mut{display:none}
  .trn .tinfo h2{font-size:17px}
+ .trn .tctx-g{display:none}
+ .trn .tctx br{display:none}
+ .trn .tinfo .coach{margin:0}
  .trn>.tact{position:sticky;bottom:calc(68px + env(safe-area-inset-bottom));z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);padding:8px 0;margin:0 -2px}
  .trn~.kpis{display:none}
  .mrow{grid-template-columns:minmax(0,1fr) 70px}
@@ -434,7 +437,12 @@ details.tech p{margin:4px 0 0;font-variant-numeric:tabular-nums}
 .pca-l div{display:grid;grid-template-columns:100px minmax(0,1fr);gap:8px}
 .pca-l dt{color:var(--mut)}.pca-l dd{margin:0}
 .pnote p{margin:0 0 4px}
-.planintro{display:grid;gap:4px;margin:0 0 12px}
+.planintro{margin:0 0 12px}
+.planintro>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-weight:600;font-size:14px;min-height:36px}
+.planintro>summary::-webkit-details-marker{display:none}
+.planintro>summary .galope{flex:none}
+.planintro[open]>summary{display:none}
+.planintro>.coach{margin-bottom:4px}
 .planintro .lnk{justify-self:start}
 @media(max-width:860px){.pw-d b{font-size:11px}.planintro .coach p{font-size:14px}}
 /* apresentação do treinador e preferências */
@@ -456,6 +464,8 @@ details.tech p{margin:4px 0 0;font-variant-numeric:tabular-nums}
  #mvnote.clamp{max-height:9.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
  .vh p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+@media(prefers-reduced-motion:reduce){.cb .pc,.cb .pc svg,.cb-promo{transition:none!important;animation:none!important}}
+@media(max-width:360px){.tools{gap:4px;flex-wrap:wrap}.tools .icon-btn{width:42px}.evv{min-width:48px;padding:0 6px}}
 /* tabela vira cards no celular */
 @media(max-width:700px){
  table.t.stack thead{display:none}
