@@ -89,6 +89,8 @@ function priority(p,tw,now){
 }
 function buildSession(){
  const now=Date.now(),tw=themeWeights();const L=puzzles();
+ /* plano personalizado (áreas do diagnóstico); sem diagnóstico suficiente, cai na prioridade geral abaixo */
+ try{const P=LAL.planSession&&LAL.planSession(p=>priority(p,tw,now));if(P&&P.ids.length>=5){S.sess={day:day(now),ids:P.ids,res:{},why:P.why,focus:P.focus,drill:P.drill,lv:P.lv,timed:P.timed};kvU('sess',S.sess);return}}catch(e){console.warn('plano',e)}
  const due=L.filter(p=>{const s=S.train[p.id];return s&&s.due<=now}).sort((a,b)=>priority(b,tw,now)-priority(a,tw,now));
  const fresh=L.filter(p=>!S.train[p.id]).sort((a,b)=>priority(b,tw,now)-priority(a,tw,now));
  const pick=[],per={},perG={};
@@ -123,7 +125,7 @@ function resetTrainer(){clearInterval(TR.timer);clearTimeout(TR.backT);clearTime
 LAL.resetTrainer=resetTrainer;LAL.trainerIdle=()=>S.ui.tsub==='revisao'||(S.ui.tsub==='derrotas'&&!TR.set)||(S.ui.tsub==='finais'?!AC.L:!TR.p);
 const timeLimit=p=>p.o.n?Math.min(90,25+15*p.o.n):45;
 function load(p,src){resetTrainer();TR.p=p;TR.src=src;TR.t0=Date.now();TR.q=question(p);TR.stage=TR.q?'ask':'move';if(!TR.q)startMoveStage()}
-function startMoveStage(){TR.stage='move';TR.t0=Date.now();if(S.ui.timed&&TR.src!=='derrota')TR.deadline=Date.now()+timeLimit(TR.p)*1000}
+function startMoveStage(){TR.stage='move';TR.t0=Date.now();if((S.ui.timed&&TR.src!=='derrota')||(TR.src==='sessao'&&LAL.planTimed&&LAL.planTimed(TR.p.id)))TR.deadline=Date.now()+timeLimit(TR.p)*1000}
 function pickFree(){
  const now=Date.now(),tw=themeWeights();const hard=S.ui.tema==='dificeis';
  const L=puzzles().filter(p=>temaOk(p,S.ui.tema)).filter(p=>{const s=S.train[p.id];return hard?!(s&&now-s.last<10*6e4):!s||s.due<=now});
@@ -136,7 +138,8 @@ LAL.startGameSession=startGameSession;
 const pcAt=(fen,sq)=>{const G=LAL.grid(fen);const r=8-+sq[1],f='abcdefgh'.indexOf(sq[0]);return G[r]&&G[r][f]};
 const nmA=t=>({q:'a dama',r:'a torre'}[t]||'o '+LAL.NM[t]);
 function question(p){
- const o=p.o;if(S.train[p.id]&&!difficult(p))return null;/* revisões vão direto ao lance */
+ const o=p.o;const lv=TR.src==='sessao'&&LAL.planLevel?LAL.planLevel():1;
+ if(lv===2?!difficult(p):lv===1&&S.train[p.id]&&!difficult(p))return null;/* revisões vão direto ao lance; no nível avançado só as difíceis têm pergunta; no nível base, todas */
  const me=o.fen.split(' ')[1],op=me==='w'?'b':'w';const F=LAL.features(o.fen,o.bu);if(!F)return null;
  const G=LAL.grid(o.fen);const T=LAL.threats(o.fen);
  if(T.mate)return{t:'Qual é a principal ameaça do adversário? Toque na peça dele que poderia dar xeque-mate.',ans:[T.mate.from],why:`${nmA(T.mate.t)[0].toUpperCase()+nmA(T.mate.t).slice(1)} adversári${/^a /.test(nmA(T.mate.t))?'a':'o'} ameaça xeque-mate. Antes de qualquer plano, é preciso resolver isso.`};
@@ -240,7 +243,7 @@ function cvCaption(){const C=TR.cv;const L=C.lines[C.mode];const x=L[C.i];const 
 function ctxLine(p){
  const o=p.o,g=p.g;const me=o.fen.split(' ')[1];let st='';
  if(p.a&&p.a.ev&&p.a.ev[o.i]!=null){const w=LAL.wpW(p.a.ev[o.i]);const m=me==='w'?w:100-w;st=m>=80?'Você estava ganhando.':m>=60?'Você estava melhor.':m>40?'A posição estava equilibrada.':m>20?'Você estava pior.':'A posição já era difícil.'}
- return `Partida contra ${esc(g.opp)} · ${fdate(g.ts)} · você de ${me==='w'?'brancas':'pretas'} · lance ${o.fen.split(' ')[5]}. ${st}`;
+ return `Partida contra ${esc(g.opp)} · ${fdate(g.ts)} · você de ${me==='w'?'brancas':'pretas'} · lance ${o.fen.split(' ')[5]}. ${st}${TR.src==='sessao'&&LAL.planWhy&&LAL.planWhy(p.id)?`<br><span class="ttag">${esc(LAL.planWhy(p.id))}</span>`:''}`;
 }
 function trainerHTML(p,ctx){
  const o=p.o,turn=o.fen.split(' ')[1]==='w'?'Brancas':'Pretas';
@@ -353,7 +356,9 @@ VIEWS.treino=function(){
   const tg={};s.ids.forEach(id=>{const p=pById(id);p&&p.o.tags.forEach(t=>tg[t]=(tg[t]||0)+1)});
   return head+kpis+`<div class="card"><h2>Sessão concluída ${ico('check','',20)}</h2><p class="mut" style="margin-top:6px">${info.first} de primeira · ${info.ok} certas no total · ${info.total} posições. ${info.ok===info.total?'Excelente!':'As que você errou voltam em poucos minutos e de novo nos próximos dias.'}</p><div class="sessbar" style="margin:12px 0">${info.marks}</div>${Object.keys(tg).length?`<p class="sm"><b>Temas treinados:</b> ${Object.keys(tg).map(t=>`<span class="tag">${esc(TAGS[t].n)} · ${tg[t]}</span>`).join(' ')}</p>`:''}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-tsub="livre">Treinar mais por tema</button>${all.some(difficult)?`<button class="btn" data-tema="dificeis" data-tsub="livre">Revisar as difíceis</button>`:''}<button class="btn" data-tsub="finais">${ico('book')}Estudar finais</button></div></div>`;
  }
- return head+trainerHTML(TR.p,{head:`${s.ids.indexOf(TR.p.id)+1} de ${s.ids.length} · `,bar:`<div class="sessbar" aria-label="${info.done} de ${info.total}">${info.marks}</div>`})+kpis;
+ const pi=info.done===0&&LAL.planIntro?LAL.planIntro():null;
+ const intro=pi?`<div class="planintro">${LAL.coach(pi.mood,pi.t+(pi.tip?' '+pi.tip:''),{size:44})}<a class="lnk sm" href="#plano" data-k="psub" data-sub="plano">Ver o plano da semana</a></div>`:'';
+ return head+intro+trainerHTML(TR.p,{head:`${s.ids.indexOf(TR.p.id)+1} de ${s.ids.length} · `,bar:`<div class="sessbar" aria-label="${info.done} de ${info.total}">${info.marks}</div>`})+kpis;
 };
 AFTER.treino=()=>{if(S.ui.tsub==='finais'){drawAcademy();return}if(TR.p&&$('#tbd')){drawTrainer();if(matchMedia('(max-height:520px) and (orientation:landscape)').matches)setTimeout(()=>$('.trn')?.scrollIntoView({block:'start'}),30);const f=$('#tmv');f&&f.addEventListener('submit',e=>{e.preventDefault();if(TR.done||TR.checking)return;const i=$('#tmvI');const u=parseTyped(TR.p.o.fen,i.value);if(!u){i.setAttribute('aria-invalid','true');LAL.toast('Lance inválido nesta posição.');return}i.value='';i.removeAttribute('aria-invalid');tryMove(u)})}};
 

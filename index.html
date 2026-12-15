@@ -416,6 +416,27 @@ details.tech p{margin:4px 0 0;font-variant-numeric:tabular-nums}
 .tclock:empty{display:none}
 .ttag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--sf2);color:var(--mut);margin:4px 4px 0 0}
 .seg.sm button{padding:4px 10px;font-size:13px}
+/* plano personalizado */
+.plan{display:grid;gap:14px;margin-bottom:22px}
+.plan>.btn{justify-self:start}
+.pw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.pw-d{display:grid;justify-items:center;gap:2px;padding:8px 2px;border-radius:10px;background:var(--sf2);text-align:center;min-width:0}
+.pw-d b{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.pw-d i{height:12px;color:var(--win)}
+.pw-d.on{background:var(--acc);color:#fff}.pw-d.on .sm{color:#fff}.pw-d.on i{color:#fff}
+.pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.pca{padding:14px 16px;border-radius:14px;background:var(--sf);border:1px solid var(--bd2,var(--line))}
+.pca.focus{border-color:var(--acc)}
+.pca-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pca-m{display:flex;flex-direction:column;margin:8px 0}
+.pca-m .num{font-size:18px;font-weight:800}
+.pca-l{display:grid;gap:6px;margin:0;font-size:13px}
+.pca-l div{display:grid;grid-template-columns:100px minmax(0,1fr);gap:8px}
+.pca-l dt{color:var(--mut)}.pca-l dd{margin:0}
+.pnote p{margin:0 0 4px}
+.planintro{display:grid;gap:4px;margin:0 0 12px}
+.planintro .lnk{justify-self:start}
+@media(max-width:860px){.pw-d b{font-size:11px}.planintro .coach p{font-size:14px}}
 /* tabela vira cards no celular */
 @media(max-width:700px){
  table.t.stack thead{display:none}
@@ -510,5 +531,6 @@ details.tech p{margin:4px 0 0;font-variant-numeric:tabular-nums}
 <script src="js/ui.js"></script>
 <script src="js/train.js"></script>
 <script src="js/dev.js"></script>
+<script src="js/plan.js"></script>
 </body>
 </html>

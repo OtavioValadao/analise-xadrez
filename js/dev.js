@@ -157,10 +157,17 @@ function diagnosis(A,band){
 function cycle(A,band,force){
  const L=diagnosis(A,band);const now=Date.now();
  const top=L.filter(a=>a.ok&&a.sev>=.15).sort((a,b)=>b.pri-a.pri).slice(0,3).map(a=>a.k);
- if(force||!S.cycle||now-S.cycle.at>7*864e5||S.cycle.n!==undefined&&Math.abs(A.length-S.cycle.n)>=15){S.cycle={at:now,ids:top,n:A.length};kvU('cycle',S.cycle)}
+ const snap=ids=>{const o={};ids.forEach(k=>{const a=L.find(x=>x.k===k);if(a&&a.ok)o[k]=a.sev});return o};
+ if(force||!S.cycle||now-S.cycle.at>7*864e5||S.cycle.n!==undefined&&Math.abs(A.length-S.cycle.n)>=15){const grad=(S.cycle&&S.cycle.grad)||[];S.cycle={at:now,ids:top,n:A.length,n0:A.length,sev:snap(top),grad};kvU('cycle',S.cycle)}
+ else if(!S.cycle.sev){S.cycle={...S.cycle,n0:A.length,sev:snap(S.cycle.ids),grad:[]};kvU('cycle',S.cycle)}/* ciclo criado na v3.1: passa a medir a partir de agora */
+ else if(LAL.graduation){/* melhora comprovada: a área sai e a próxima prioridade entra */
+  const G=LAL.graduation(L,S.cycle);if(G.length){const out=new Set(G.map(g=>g.k));const keep=S.cycle.ids.filter(k=>!out.has(k));const recent=new Set((S.cycle.grad||[]).filter(g=>now-g.at<30*864e5).map(g=>g.k).concat([...out]));
+   const add=L.filter(a=>a.ok&&a.sev>=.15&&!keep.includes(a.k)&&!recent.has(a.k)).sort((a,b)=>b.pri-a.pri).slice(0,3-keep.length).map(a=>a.k);
+   const sev=Object.assign({},S.cycle.sev,snap(add));S.cycle={...S.cycle,ids:keep.concat(add),sev,grad:(S.cycle.grad||[]).concat(G).slice(-12)};kvU('cycle',S.cycle)}}
  return{L,ids:S.cycle.ids.filter(k=>L.find(a=>a.k===k))};
 }
 /* pesos usados pelo treino para escolher posições do ciclo atual */
+Object.assign(LAL,{diagnosis,cycle,AREA_TAGS,AREA_PH});
 LAL.cycleWeights=function(){
  if(!S.cycle||!S.cycle.ids||!S.cycle.ids.length)return null;const tags={},ph={};
  S.cycle.ids.forEach((k,i)=>{const w=[.8,.6,.4][i]||.3;(AREA_TAGS[k]||[]).forEach(t=>tags[t]=Math.max(tags[t]||0,w));if(AREA_PH[k])ph[AREA_PH[k]]=w*.6});
@@ -235,7 +242,7 @@ VIEWS.plano=function(){
  if(!A.length)return head+`<div class="card empty"><h3>A evolução aparece com as primeiras partidas analisadas</h3><p>Nenhum diagnóstico é mostrado sem dados suficientes.</p></div>`;
  const sk=skills(A);
  if(sub==='diagnostico')return head+diagView(A,band);
- if(sub==='plano')return head+plano(A,G,mc,cur,band);
+ if(sub==='plano')return head+(LAL.planPanel?LAL.planPanel():'')+plano(A,G,mc,cur,band);
  const nx=nextActivity(A,band);
  return head+`<div class="card next-act"><div><div class="sm" style="color:var(--accink);font-weight:700">Próxima atividade recomendada</div><h2 style="margin:2px 0 4px">${esc(nx.t)}</h2><p class="sm mut" style="margin:0">${esc(nx.why)}</p></div><a class="btn pri" href="${nx.href}"${nx.tema?` data-tema="${nx.tema}"`:''} data-tsub="${nx.tsub}">${ico('target')}${nx.b}</a></div>
  <div class="grid g21" style="margin-bottom:16px">${weekly(A)}<div class="card"><h3 style="margin-bottom:6px">Metas técnicas</h3>${goals(A,band)}</div></div>
@@ -255,9 +262,9 @@ function plano(A,G,mc,cur,band){
  const rot=dias.map((d,k)=>{const s=foco[k%Math.max(1,foco.length)];const items=k===6?[['Revisar as derrotas da semana','#partidas']]:k===5?[['Jogar 2 a 3 partidas mais lentas (10+5 ou mais)',null],['Ler o resumo de cada partida no app',null]]:[[`Treino de hoje (10 a 15 min)${s?': '+s.t.toLowerCase():''}`,'#treino',null,'sessao'],[k%2?'10 min: uma lição de finais':'10 min: revisar o repertório',k%2?'#treino':'#analise',null,k%2?'finais':null]];return `<div class="day${k===td?' today':''}"><b>${d}${k===td?' · hoje':''}</b>${items.map(([t,h,tm,ts])=>h?`<a href="${h}"${tm?` data-tema="${tm}"`:''}${ts?` data-tsub="${ts}"`:''}>${esc(t)}</a>`:`<span>${esc(t)}</span>`).join('')}</div>`}).join('');
  const ms=monthsOf(A).slice(-12);
  return `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Rumo a ${band.meta||'próximo nível'}</h3><span class="num mut">${cur} / ${band.meta||'—'}</span></div><div class="meter"><i style="width:${pct}%"></i></div><p class="sm mut" style="margin:10px 0 0">Fundamentos desta faixa: ${band.foco.map(esc).join(' ')}</p></div>
- <div class="grid g21" style="margin-bottom:16px"><div class="card"><h3>Etapas</h3>${steps.length?steps.map((s,k)=>{const f=v=>v==null?'–':s.pct?fmt(v,1)+'%':fmt(v,2);const st=s.ok?'ok':k===curStep?'cur':'';return `<div class="step ${st}"><span class="sn">${s.ok?ico('check','',16):k+1}</span><div><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>${esc(s.t)}</h3>${s.ok?'<span class="tag g">Meta atingida</span>':k===curStep?'<span class="tag b">Em foco</span>':''}</div><p class="sm mut" style="margin:4px 0 0">${esc(s.why)}</p><ul class="sm">${s.como.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
+ <div style="margin-bottom:16px"><div class="card"><h3>Etapas</h3>${steps.length?steps.map((s,k)=>{const f=v=>v==null?'–':s.pct?fmt(v,1)+'%':fmt(v,2);const st=s.ok?'ok':k===curStep?'cur':'';return `<div class="step ${st}"><span class="sn">${s.ok?ico('check','',16):k+1}</span><div><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>${esc(s.t)}</h3>${s.ok?'<span class="tag g">Meta atingida</span>':k===curStep?'<span class="tag b">Em foco</span>':''}</div><p class="sm mut" style="margin:4px 0 0">${esc(s.why)}</p><ul class="sm">${s.como.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
   <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="tag n">Últimas 20: <b class="num" style="color:var(--ink)">&nbsp;${f(s.a)}</b></span>${s.b!=null?`<span class="tag n">20 anteriores: ${f(s.b)}</span>`:''}<span class="tag n">Meta: ${s.lower?'até':'acima de'} ${f(s.goal)}</span><a class="btn sm" href="#treino" data-tema="${s.tema}" data-tsub="livre">${ico('target')}Treinar</a></div></div></div>`}).join(''):insuf(A.length,MIN.diag)}</div>
-  <div class="card"><h3 style="margin-bottom:12px">Rotina da semana</h3><div class="week" style="grid-template-columns:minmax(0,1fr)">${rot}</div></div></div>
+  </div>
  <div class="card" style="padding:0"><div class="card-h" style="padding:16px 18px 0"><h3>Progresso mês a mês</h3></div><div class="scroll"><table class="t stack"><thead><tr><th>Mês</th><th class="n">Partidas</th><th class="n">Pontos</th><th class="n">Rating</th><th class="n">Precisão</th><th class="n">Abertura</th><th class="n">Meio-jogo</th><th class="n">Final</th><th class="n">Graves/partida</th><th class="n">Mates perdidos</th></tr></thead><tbody>${ms.slice().reverse().map(({k,A:L})=>{const last=L.find(x=>x.g.cls===mc&&x.g.elo);return `<tr><td><b>${k.slice(5)}/${k.slice(0,4)}</b></td><td class="n">${L.length}</td><td class="n">${fmt(score(L.map(x=>x.g)))}%</td><td class="n">${last?last.g.elo:'–'}</td><td class="n">${fmt(accOf(L),1)}%</td>${['o','m','e'].map(p=>{const s=phaseStats(L,p);return `<td class="n">${s.n>=15?fmt(s.acc,1):'–'}</td>`}).join('')}<td class="n">${fmt(mean(L.map(graves)),2)}</td><td class="n">${L.reduce((s,x)=>s+(x.a.sum.tags.mate_perdido||0),0)}</td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 
