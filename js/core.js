@@ -306,8 +306,9 @@ async function runQueue(){
      if(!live_())return;
      const s=summarize(P,E,g);
      const rec={schema:SCHEMA,engine:ENGINE_ID,depth,ph:keyOf(g.pgn),at:Date.now(),ev:E.map(enc),best:E.map(e=>e.best||''),sum:s};
-     await put('ana',g.key,rec);
-     S.ana.set(g.key,rec);if(!live_())return;Q.done++;finished.push(g);progress(true);
+     if(!live_())return;await put('ana',g.key,rec);
+     if(!live_())return;/* gravado com a chave do usuário antigo; nunca entra na memória do perfil novo */
+     S.ana.set(g.key,rec);Q.done++;finished.push(g);progress(true);
     }catch(err){
      if(!live_()||eng.dead)return;/* cancelado (troca de usuário ou parada): não conta como falha da partida */
      console.warn('análise falhou',g.key,err);
@@ -363,12 +364,14 @@ async function fetchJSON(url,o){
   if(r.ok){let j;try{j=JSON.parse(text)}catch(e){const er=new Error('Resposta inválida da API');er.status=r.status;throw er}
    const cc=r.headers.get('cache-control')||'';const ma=/max-age=(\d+)/.exec(cc);
    return{j,h:keyOf(text),maxAge:ma?+ma[1]*1000:null,lm:r.headers.get('last-modified')||null}}
-  if((r.status===429||r.status>=500)&&k<tries-1){
-   pause=retryAfter(r.headers.get('Retry-After'))||(r.status===429?[20e3,40e3,60e3][k]:[2e3,6e3,15e3][k])||60e3;pause=Math.min(pause,5*6e4);
+  const ra=retryAfter(r.headers.get('Retry-After'));
+  /* 429: só espera aqui se a pausa pedida for curta; senão a sincronização inteira para e volta no tempo pedido */
+  if(((r.status===429&&ra!=null&&ra<=1e4)||r.status>=500)&&k<tries-1){
+   pause=r.status===429?ra:(ra||[2e3,6e3,15e3][k]||15e3);
    if(alive(gen))LAL.setStatus('busy',r.status===429?`A API pediu uma pausa. Nova tentativa em ${Math.round(pause/1000)} s…`:`A API está instável (${r.status}). Nova tentativa em ${Math.round(pause/1000)} s…`);
    continue;
   }
-  const er=new Error('HTTP '+r.status);er.status=r.status;er.retry=retryAfter(r.headers.get('Retry-After'));throw er;
+  const er=new Error('HTTP '+r.status);er.status=r.status;er.retry=ra;throw er;
  }
 }
 LAL.fetchJSON=async(url,o)=>(await fetchJSON(url,o)).j;
@@ -411,8 +414,8 @@ async function doSync(job,manual){
   chk();LAL.setStatus('busy','Verificando sua conta…');
   if(manual||!S.profile||Date.now()-(S.profAt||0)>6*36e5){
    try{const r=await F(API+encU(u),{fresh:manual});chk();S.profile=r.j;S.profAt=Date.now();kvU('profile',S.profile);kvU('profAt',S.profAt)}
-   catch(e){if(e.cancelled)throw e;if(e.status===404){chk();LAL.setStatus('err','Usuário não encontrado na API. Confira o nome nas configurações.');return}if(e.offline||e.timeout)throw e}
-   try{const r=await F(API+encU(u)+'/stats',{fresh:manual});chk();S.stats=r.j;kvU('stats',S.stats)}catch(e){if(e.cancelled||e.offline||e.timeout)throw e}
+   catch(e){if(e.cancelled)throw e;if(e.status===404){chk();LAL.setStatus('err','Usuário não encontrado na API. Confira o nome nas configurações.');return}throw e}
+   {const r=await F(API+encU(u)+'/stats',{fresh:manual});chk();S.stats=r.j;kvU('stats',S.stats)}
    chk();LAL.updMe&&LAL.updMe();
   }
   const ar=await F(API+encU(u)+'/games/archives',{fresh:manual});chk();
@@ -426,7 +429,7 @@ async function doSync(job,manual){
    LAL.setStatus('busy',`Sincronizando ${ym.slice(5)}/${ym.slice(0,4)} (${k+1} de ${todo.length})…`,todo.length>1?k/todo.length:null);
    let r;
    try{r=await F(url,{fresh:manual||recentMonth(ym)})}
-   catch(e){if(e.cancelled||e.offline)throw e;chk();if(e.status===404||e.status===410){S.months[ym]={done:true,at:Date.now(),n:0};await kvU('months',S.months);continue}fails++;continue}
+   catch(e){if(e.cancelled||e.offline||e.status===429)throw e;chk();if(e.status===404||e.status===410){S.months[ym]={done:true,at:Date.now(),n:0};await kvU('months',S.months);continue}fails++;continue}
    chk();
    const base={done:!recentMonth(ym),at:Date.now(),h:r.h,maxAge:r.maxAge,lm:r.lm};
    if(m0&&m0.h===r.h){S.months[ym]={...m0,...base,n:m0.n};await kvU('months',S.months);continue}/* conteúdo idêntico: nada a processar */
@@ -451,7 +454,8 @@ async function doSync(job,manual){
    await wait(150,sig);
   }
   chk();
-  S.lastSync=Date.now();kvU('lastSync',S.lastSync);S.offline=false;S.syncFails=fails;
+  S.offline=false;S.syncFails=fails;S.syncErr='';
+  if(!fails){S.lastSync=Date.now();kvU('lastSync',S.lastSync)}/* com meses falhando, a sincronização não conta como concluída */
   if(fails){LAL.toast(`${fails} mês(es) não puderam ser baixados agora. Eles serão tentados de novo na próxima atualização.`);retryT=setTimeout(()=>sync(),5*6e4)}
   const parts=[];if(add)parts.push(add===1?'1 partida nova':`${add} partidas novas`);if(meta)parts.push(`${meta} atualizada${meta>1?'s':''} (rating ou precisão oficial)`);if(pgn)parts.push(`${pgn} com lances corrigidos, que ser${pgn>1?'ão':'á'} reanalisada${pgn>1?'s':''}`);
   if(parts.length)LAL.toast(parts.join(' · ')+'.');
@@ -460,13 +464,13 @@ async function doSync(job,manual){
  }catch(e){
   if(e.cancelled||!alive(gen))throw new Cancelled();
   console.warn(e);S.offline=!!e.offline;
-  const ms=e.status===429?Math.max(e.retry||0,12e4):6e4;
-  LAL.setStatus('err',e.offline?'Sem conexão com a API. Mostrando dados salvos; nova tentativa em 1 minuto.':e.timeout?'A API não respondeu a tempo. Nova tentativa em 1 minuto.':e.status===429?`A API limitou as consultas. Nova tentativa em ${Math.round(ms/6e4)} min.`:`A API respondeu ${e.status||'com erro'}. Nova tentativa em 1 minuto.`);
+  const ms=e.status===429?(e.retry!=null?Math.max(1e3,e.retry):6e4):e.status>=500?3e5:6e4;/* 429: exatamente o tempo pedido pela API */
+  LAL.setStatus('err',e.offline?'Sem conexão com a API. Mostrando dados salvos; nova tentativa em 1 minuto.':e.timeout?'A API não respondeu a tempo. Nova tentativa em 1 minuto.':e.status===429?`A API limitou as consultas. Nova tentativa em ${ms<12e4?Math.round(ms/1000)+' s':ms<72e5?Math.round(ms/6e4)+' min':Math.round(ms/36e5)+' h'}.`:`A API respondeu ${e.status||'com erro'}. Nova tentativa em ${Math.round(ms/6e4)} min. Mostrando dados salvos.`);S.syncErr=S.sync.text;
   retryT=setTimeout(()=>sync(),ms);LAL.scheduleRender(true);runQueue();return;
  }
  LAL.scheduleRender(true);runQueue();if(!Q.running)LAL.idleStatus();
 }
 /* encerra tudo que pertence à sessão atual (usado na troca de usuário) */
-function newSession(){S.gen++;S.syncFails=0;if(running)running.ctrl.abort();clearTimeout(retryT);stopQueue()}
+function newSession(){S.gen++;S.syncFails=0;S.syncErr='';if(running)running.ctrl.abort();clearTimeout(retryT);stopQueue()}
 LAL.sync=sync;LAL.isSyncing=()=>!!running&&running.gen===S.gen;LAL.recentMonth=recentMonth;LAL.monthDue=monthDue;LAL.newSession=newSession;
 }

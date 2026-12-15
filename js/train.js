@@ -33,7 +33,11 @@ function quality(k,hints,ms){if(k==='first')return ms>12e4?4:5;if(k==='hint')ret
 function grade(p,k,info={}){
  const now=Date.now();const ms=info.ms??null,hints=info.hints||0,tries=info.tries||0;
  const entry={t:now,id:p.id,g:p.g.key,tags:p.o.tags,ph:p.o.ph,mate:!!p.o.n,k,ms,h:hints,tr:tries,src:TR.src};
- if(k==='engine'){entry.q=null;S.tlog.push(entry);kvU('tlog',S.tlog);return}
+ if(k==='engine'){/* o motor não conferiu: guarda a tentativa, não mexe no domínio nem na repetição espaçada e deixa avançar */
+  entry.q=null;S.tlog.push(entry);kvU('tlog',S.tlog);
+  if(TR.src==='sessao'&&S.sess&&S.sess.ids.includes(p.id)&&!S.sess.res[p.id]){S.sess.res[p.id]={q:null,ok:null,k};kvU('sess',S.sess)}
+  if(TR.set&&TR.set.ids.includes(p.id))TR.set.res[p.id]=null;
+  LAL.updBadges();return}
  const q=quality(k,hints,ms);entry.q=q;const ok=q>=3;
  const s=S.train[p.id]||{ef:2.5,reps:0,int:0,due:0,ok:0,fail:0};
  if(ok){s.reps=(s.reps||0)+1;s.ok=(s.ok||0)+1;
@@ -106,7 +110,7 @@ function ensureSession(){
 function sessionInfo(){
  const s=ensureSession();if(!s)return null;const ids=s.ids;const done=ids.filter(id=>s.res[id]).length;const ok=ids.filter(id=>s.res[id]?.ok).length;const first=ids.filter(id=>s.res[id]?.k==='first').length;
  const cur=ids.findIndex(id=>!s.res[id]);
- return{total:ids.length,done,ok,first,mins:ids.length>=8?'10 a 15 min':`cerca de ${Math.max(3,ids.length*1.3|0)} min`,marks:ids.map((id,k)=>`<i class="${s.res[id]?(s.res[id].ok?'ok':'no'):k===cur?'cur':''}"></i>`).join('')};
+ return{total:ids.length,done,ok,first,mins:ids.length>=8?'10 a 15 min':`cerca de ${Math.max(3,ids.length*1.3|0)} min`,marks:ids.map((id,k)=>`<i class="${s.res[id]?(s.res[id].ok?'ok':s.res[id].ok===null?'skip':'no'):k===cur?'cur':''}"></i>`).join('')};
 }
 function dueCount(){const s=ensureSession();return s?s.ids.filter(id=>!s.res[id]).length:0}
 Object.assign(LAL,{sessionInfo,dueCount});
@@ -373,7 +377,6 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
  if(S.route.v!=='treino')return;
- if(S.ui.tsub==='finais'&&AC.promo){if(/^[qrbn]$/i.test(e.key)){e.preventDefault();const u=AC.promo.from+AC.promo.to+e.key.toLowerCase();AC.promo=null;acMove(u)}else if(e.key==='Escape'){AC.promo=null;drawAcademy()}return}
  if(TR.promo&&/^[qrbn]$/i.test(e.key)){e.preventDefault();const u=TR.promo.from+TR.promo.to+e.key.toLowerCase();TR.promo=null;tryMove(u);return}
  if(e.key==='Escape'&&TR.promo){TR.promo=null;drawTrainer();return}
  if(e.target.closest('input,textarea,select'))return;
@@ -416,10 +419,9 @@ function acBoard(){
 function startLesson(id){const l=ALL_L.find(x=>x.id===id);if(!l)return;Object.assign(AC,{L:l,fen:l.fen,hist:[],sel:null,promo:null,thinking:false,over:null,moves:0,msg:''});const s=S.acad[l.id]||{done:false,tries:0,best:null};s.tries++;S.acad[l.id]=s;kvU('acad',S.acad);render();window.scrollTo(0,0)}
 function drawAcademy(){
  if(!AC.L||!$('#abd'))return;const l=AC.L,side=l.side||'w';const ch=new Chess(AC.fen);
- const dests=AC.sel&&!AC.over&&!AC.thinking?ch.moves({square:AC.sel,verbose:true}).map(m=>({to:m.to,cap:!!m.captured})):[];
  const lm=AC.hist.length?AC.hist[AC.hist.length-1].u:null;
- $('#abd').innerHTML=boardSVG({fen:AC.fen,flip:side==='b',sel:AC.sel,dests,hit:!AC.over&&!AC.thinking&&ch.turn()===side,hl:lm?[lm.slice(0,2),lm.slice(2,4)]:[],label:'Exercício de final'});
- const pr=$('#abs .promo');if(pr)pr.remove();if(AC.promo)$('#abs').insertAdjacentHTML('beforeend',promoPicker(AC.promo.color));
+ if(!AC.B||!document.contains(AC.B.root))AC.B=new LAL.Board($('#abd'),{interactive:true,flip:side==='b',label:'Exercício de final',onMove:u=>acMove(u)});
+ AC.B.set({fen:AC.fen,flip:side==='b',last:lm?[lm.slice(0,2),lm.slice(2,4)]:[],interactive:!AC.over&&!AC.thinking&&ch.turn()===side,color:side});
  const left=l.max-AC.moves;
  $('#amsg').innerHTML=AC.over?(AC.over.ok?`<div class="fb ok">${ico('check','',18)} ${esc(AC.over.t)}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${nextLessonBtn()}</div>`:`<div class="fb no">${esc(AC.over.t)}</div>`):AC.thinking?'<div class="fb wait">O motor está respondendo…</div>':`<div class="sm"><b>Lances: ${AC.moves}</b> · ${l.goal==='hold'?`faltam ${left} para segurar`:`restam ${left}`}</div>${AC.msg?`<p class="sm mut" style="margin:6px 0 0">${esc(AC.msg)}</p>`:''}`;
 }
@@ -450,10 +452,6 @@ function acClick(e){
  const ls=e.target.closest('[data-lesson]');if(ls){startLesson(ls.dataset.lesson);return}
  if(e.target.closest('[data-acexit]')){e.preventDefault();AC.L=null;render();return}
  if(!AC.L)return;
- const pr=e.target.closest('#abs [data-promo]');if(pr&&AC.promo){const u=AC.promo.from+AC.promo.to+pr.dataset.promo;AC.promo=null;acMove(u);return}
- if(e.target.closest('#abs .promo')){AC.promo=null;drawAcademy();return}
- const sq=e.target.closest('#abd [data-sq]');
- if(sq&&!AC.over&&!AC.thinking){const st={fen:AC.fen,sel:AC.sel,promo:null};const r=clickSquare(st,sq.dataset.sq,u=>acMove(u));if(r!=='move'){AC.sel=st.sel;AC.promo=st.promo;drawAcademy()}return}
  const b=e.target.closest('[data-ac]');if(!b||AC.thinking)return;
  if(b.dataset.ac==='reset'){Object.assign(AC,{fen:AC.L.fen,hist:[],sel:null,promo:null,over:null,moves:0,msg:''});drawAcademy()}
  else if(b.dataset.ac==='undo'){let h=AC.hist;while(h.length&&h[h.length-1].opp){AC.fen=h.pop().fen}if(h.length){AC.fen=h.pop().fen;AC.moves=Math.max(0,AC.moves-1)}AC.over=null;AC.sel=null;drawAcademy()}

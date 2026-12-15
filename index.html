@@ -23,7 +23,7 @@
 --line:light-dark(#e1e5eb,#252c35);--ink:light-dark(#121821,#e8edf3);--mut:light-dark(#5b6574,#8e99a8);--faint:light-dark(#8a94a3,#5f6a79);
 --acc:#4c6fff;--acc2:light-dark(#e9eeff,#1d2540);--accink:light-dark(#2f53e6,#8ea6ff);
 --win:light-dark(#1f9d63,#3ccf8e);--loss:light-dark(#e0483a,#ff6b5c);--draw:light-dark(#7b8696,#9aa5b4);--warn:light-dark(#c98a06,#f2b84b);--inac:light-dark(#b9a100,#e7d24a);
---bl:#e3e8ef;--bd:#8b9bb3;--hl:rgba(255,206,74,.5);
+--bl:#e6ebf0;--bd:#8197ad;--hl:rgba(255,210,80,.5);--mv:170ms;
 --r:14px;--sh:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
 --side:240px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -270,7 +270,7 @@ details.sheet .moves{margin:0;border-top:1px solid var(--line);max-height:min(55
 .kq{border-left:3px solid var(--acc);padding:8px 12px;background:var(--acc2);border-radius:0 10px 10px 0;font-size:14px}
 .sessbar{display:flex;gap:4px}
 .sessbar i{flex:1;height:6px;border-radius:3px;background:var(--sf3)}
-.sessbar i.ok{background:var(--win)}.sessbar i.no{background:var(--loss)}.sessbar i.cur{background:var(--acc)}
+.sessbar i.skip{background:var(--faint)}.sessbar i.ok{background:var(--win)}.sessbar i.no{background:var(--loss)}.sessbar i.cur{background:var(--acc)}
 .lessons{display:grid;gap:8px}
 .lesson{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--sf);text-align:left;width:100%;color:var(--ink)}
 .lesson:disabled{opacity:.55}
@@ -351,6 +351,58 @@ details.sheet .moves{margin:0;border-top:1px solid var(--line);max-height:min(55
  .mrow .mstat{grid-column:1/-1;grid-row:2}
 }
 @media(max-width:400px){.promo button{width:54px;height:54px}}
+
+/* ===== tabuleiro v3.2 ===== */
+[data-board=areia]{--bl:#efe5d3;--bd:#b28f6b}
+[data-board=mar]{--bl:#e4ece9;--bd:#6f9a92}
+.cb{position:relative;width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:0 1px 2px rgba(10,20,40,.18),0 6px 18px -8px rgba(10,20,40,.35);outline:none;contain:layout paint}
+.cb[role=application]{touch-action:none;cursor:pointer}
+.cb[role=img]{touch-action:pan-y}
+.cb:focus-visible{box-shadow:0 0 0 3px var(--acc)}
+.cb>svg,.cb-pcs{position:absolute;inset:0;width:100%;height:100%}
+.cb-hl,.cb-ov,.cb-pcs{pointer-events:none}
+.cb-sq .l{fill:var(--bl)}.cb-sq .d{fill:var(--bd)}
+.cb-sq .co{font:600 .2px Inter,system-ui,sans-serif}.cb-sq .co.cl{fill:var(--bl)}.cb-sq .co.cd{fill:var(--bd)}
+.cb.sm .co{display:none}
+.cb-hl .lm{fill:var(--hl)}.cb-hl .ck{fill:rgba(224,72,58,.55)}.cb-hl .se{fill:rgba(76,111,255,.35)}
+.cb-hl .mk{fill:none;stroke:#3d63f5;stroke-width:.08}.cb-hl .cu{fill:none;stroke:var(--acc);stroke-width:.07;stroke-dasharray:.14 .08}.cb-hl .ov{fill:none;stroke:rgba(255,255,255,.9);stroke-width:.07}
+.cb-ov .dd{fill:rgba(20,30,50,.28)}.cb-ov .dc{fill:none;stroke:rgba(20,30,50,.28);stroke-width:4}
+.cb-ov .ar{stroke-width:7;stroke-linecap:round;opacity:.82}.cb-ov .ar.r{stroke:#e0483a}.cb-ov .ar.g{stroke:#1f9d63}.cb-ov .ar.b{stroke:#3d63f5}
+.pc{position:absolute;left:0;top:0;width:12.5%;height:12.5%;transition:transform var(--mv) cubic-bezier(.25,.8,.35,1),opacity 180ms ease;will-change:transform}
+.pc svg{width:100%;height:100%;display:block;transition:transform 120ms ease}
+.pc.drag{transition:none;z-index:5}.pc.drag svg{transform:scale(1.14);filter:drop-shadow(0 6px 6px rgba(0,0,0,.3))}
+.pc.snap,.cb.na .pc{transition:none}
+.pc.out{opacity:0}.pc.in{opacity:0}
+.cb-promo{position:absolute;width:12.5%;height:62.5%;display:grid;grid-template-rows:repeat(5,1fr);background:var(--sf);box-shadow:0 8px 24px rgba(0,0,0,.35);border-radius:6px;z-index:8;overflow:hidden}
+.cb-promo button{border:0;background:var(--sf);padding:6%;cursor:pointer}.cb-promo button:hover,.cb-promo button:focus-visible{background:var(--acc2)}
+.cb-promo button svg{width:100%;height:100%}.cb-promo .x{font-size:14px;color:var(--mut);background:var(--sf2)}
+@media(prefers-reduced-motion:reduce){.pc{transition:none}}
+.exbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--acc2);color:var(--accink);font-size:13px;font-weight:600}
+.exbar>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exbar[hidden]{display:none}
+
+/* ===== treinador e explicações ===== */
+.galope{flex:none;display:block;overflow:visible}
+.galope .gc{fill:#f6f1e7;stroke:#26324a;stroke-width:2.4;stroke-linejoin:round}
+.galope .gm{fill:#34425e}.galope .gb{fill:#34425e}
+.galope .gs{fill:var(--acc);stroke:#26324a;stroke-width:1.6;stroke-linejoin:round}
+.galope .gw{fill:#fff;stroke:#26324a;stroke-width:1.8}.galope .gp{fill:#1b2233}
+.galope .ge,.galope .gbr,.galope .gmo,.galope .gk{stroke:#1b2233}
+.galope .gx{fill:#f2b84b}.galope .ga{stroke:#e0483a}.galope .gt{fill:var(--faint)}
+.galope .gl{stroke:var(--acc)}
+.coach{display:flex;gap:10px;align-items:flex-end;margin:0 0 10px}
+.coach-a{flex:none;line-height:0}
+.coach-b{position:relative;background:var(--sf2);border-radius:14px 14px 14px 4px;padding:10px 14px;font-size:14px;min-width:0}
+.coach-b p{margin:0}.coach-b b{display:block;margin-bottom:2px}
+.coach-b .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.coach.big .coach-b{font-size:15px;padding:14px 16px}
+.coach-off{font-size:14px;margin-bottom:8px}
+.ex{display:grid;gap:10px;font-size:14.5px;line-height:1.5}
+.ex-k{display:inline-block;justify-self:start;font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--loss)}
+.ex-k.ok{color:var(--win)}
+.ex-r{display:grid;gap:2px}.ex-r b{font-size:12.5px;color:var(--mut);font-weight:600}
+details.tech{font-size:13px;color:var(--mut)}details.tech summary{cursor:pointer;color:var(--faint);font-weight:600;font-size:12.5px;min-height:28px;display:flex;align-items:center}
+details.tech p{margin:4px 0 0;font-variant-numeric:tabular-nums}
 /* tabela vira cards no celular */
 @media(max-width:700px){
  table.t.stack thead{display:none}
@@ -441,6 +493,7 @@ details.sheet .moves{margin:0;border-top:1px solid var(--line);max-height:min(55
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('table.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="chess.js"></script>
 <script src="js/core.js"></script>
+<script src="js/coach.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/train.js"></script>
 <script src="js/dev.js"></script>
