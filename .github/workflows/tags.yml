@@ -1,0 +1,28 @@
+name: Criar tags de versão
+on:
+  push:
+    branches: [main]
+    paths: [VERSIONS]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Criar as tags que faltam
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          grep -v '^\s*#' VERSIONS | grep -v '^\s*$' | while read -r tag sha desc; do
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "$tag já existe"
+            else
+              git tag -a "$tag" "$sha" -m "$tag - $desc"
+              git push origin "refs/tags/$tag"
+              echo "$tag criada em $sha"
+            fi
+          done

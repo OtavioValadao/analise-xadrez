@@ -1,0 +1,3 @@
+# versão  commit  descrição
+v1.0.0 36395dab690a090aff0d95437423b4ff91612816 Primeira versão: busca automática pela API, análise com Stockfish e importação manual de PGN
+v2.0.0 8418e42da950ec06149a204227d69e3ed9075fd2 Reformulação: sincronização e análise automáticas, novo visual, visualizador de partidas, treino e plano automático

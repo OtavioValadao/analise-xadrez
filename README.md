@@ -23,3 +23,19 @@ Os dados ficam salvos no navegador (IndexedDB); nada é enviado a servidores.
 - Peças: Cburnett, Wikimedia Commons, CC BY-SA 3.0
 
 Não tem ligação com o Chess.com.
+
+## Versões e rollback
+Cada versão publicada tem uma tag (`v1.0.0`, `v2.0.0`, ...). As tags são criadas automaticamente
+pelo GitHub Actions a partir do arquivo `VERSIONS`: para registrar uma versão nova, adicione uma linha
+`vX.Y.Z <commit> <descrição>` e envie para a `main`.
+
+Para voltar o site a uma versão anterior:
+
+```bash
+git checkout main
+git revert --no-commit vX.Y.Z..HEAD
+git commit -m "Volta para vX.Y.Z"
+git push origin main
+```
+
+O GitHub Pages publica de novo em 1 a 2 minutos.
