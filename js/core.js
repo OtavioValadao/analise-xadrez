@@ -53,7 +53,7 @@ const BANDS=[
 Object.assign(LAL,{API,SCHEMA,ENG_WASM,ENGINE_ID,ENGINE_NAME,VAL,PH,CLS,CLN,DRAWS,HOW,PIECE,TAGS,WT,BANDS});
 
 /* ================= estado ================= */
-const S={user:'',profile:null,profAt:0,stats:null,games:new Map(),ana:new Map(),cfg:{months:6,limit:100,depth:14},months:{},train:{},tlog:[],log:{},acad:{},sess:null,lastSync:0,
+const S={gen:0,user:'',profile:null,profAt:0,stats:null,games:new Map(),ana:new Map(),cfg:{months:6,limit:100,depth:14},months:{},train:{},tlog:[],log:{},acad:{},sess:null,lossrev:{},cycle:null,lastSync:0,
  sync:{state:'idle',text:'',p:null},route:{v:'painel'},ui:{cls:null,res:'all',rit:'all',cor:'all',q:'',n:40,sub:'padroes',tsub:'sessao',psub:'resumo',tagSel:'all',tema:'todos',repCor:'w'},view:null,offline:false,fresh:new Set(),storageWarned:false};
 const byKey=new Map();
 LAL.S=S;LAL.byKey=byKey;
@@ -161,7 +161,7 @@ class Engine{
   this.ready.catch(()=>{});
   ['uci','setoption name Hash value 16','isready'].forEach(c=>this.w.postMessage(c));
  }
- async restart(){try{this.w.terminate()}catch(e){}this.start();await this.ready}
+ async restart(){if(this.dead)throw new Error('motor encerrado');try{this.w.terminate()}catch(e){}this.start();await this.ready}
  go(fen,depth,ms){
   ms=ms||(ENG_WASM?10000:20000);
   return new Promise((res,rej)=>{
@@ -176,7 +176,7 @@ class Engine{
    try{this.w.postMessage('position fen '+fen);this.w.postMessage('go depth '+depth)}catch(e){done(rej,e)}
   });
  }
- kill(){this.dead=true;try{this.w.terminate()}catch(e){}}
+ kill(){this.dead=true;const f=this.fail;try{this.w.terminate()}catch(e){}f&&f(new Error('motor encerrado'))}
 }
 async function evalPos(eng,fen,depth){
  const ch=new Chess(fen),s=fen.split(' ')[1]==='w'?1:-1;
@@ -268,7 +268,7 @@ function summarize(P,E,g){
  return S2;
 }
 LAL.summarize=summarize;
-function needsAnalysis(a){return !a||a.schema!==SCHEMA||a.engine!==ENGINE_ID||(a.depth||0)<S.cfg.depth}
+function needsAnalysis(a,g){return !a||a.schema!==SCHEMA||a.engine!==ENGINE_ID||(a.depth||0)<S.cfg.depth||!!(g&&a.ph&&a.ph!==keyOf(g.pgn))}
 LAL.needsAnalysis=needsAnalysis;
 
 /* ================= fila de análise (vários motores em paralelo) ================= */
@@ -281,42 +281,45 @@ function analysed(){return myGames().filter(g=>{const a=S.ana.get(g.key);return 
 LAL.myGames=myGames;LAL.analysed=analysed;
 function queueList(){
  const G=myGames().slice(0,S.cfg.limit>=9999?1e9:S.cfg.limit).filter(g=>(Q.failed.get(g.key)||0)<2&&parseGame(g.pgn));
- const missing=G.filter(g=>!S.ana.get(g.key)),old=G.filter(g=>{const a=S.ana.get(g.key);return a&&needsAnalysis(a)});
+ const missing=G.filter(g=>!S.ana.get(g.key)),old=G.filter(g=>{const a=S.ana.get(g.key);return a&&needsAnalysis(a,g)});
  return missing.concat(old);
 }
 LAL.queueList=queueList;
 async function runQueue(){
  if(Q.running||!S.user)return;const list=queueList();if(!list.length){LAL.idleStatus();return}
- const user=S.user;
- Q.running=true;Q.stop=false;Q.total=list.length;Q.done=0;Q.t0=Date.now();Q.posTotal=list.reduce((s,g)=>s+parseGame(g.pgn).plies.length+1,0);Q.pos=0;
+ const gen=S.gen,run={};Q.run=run;let halted=false;const live_=()=>Q.run===run&&alive(gen);
+ Q.running=true;Q.total=list.length;Q.done=0;Q.t0=Date.now();Q.posTotal=list.reduce((s,g)=>s+parseGame(g.pgn).plies.length+1,0);Q.pos=0;
  const n=Math.min(poolSize(),list.length);const finished=[];
  try{
   while(Q.engines.length<n)Q.engines.push(new Engine());
   const live=[];
   for(const e of Q.engines.slice(0,n)){try{await e.ready;live.push(e)}catch(err){try{await e.restart();live.push(e)}catch(_){}}}
+  if(!live_())return;
   if(!live.length)throw new Error('O motor não pôde ser iniciado neste navegador');
   const depth=S.cfg.depth;
   await Promise.all(live.map(async eng=>{
-   while(list.length&&!Q.stop&&S.user===user){
+   while(list.length&&live_()){
     const g=list.shift();const P=parseGame(g.pgn);const fens=P.plies.map(p=>p.fen).concat(P.final);const E=[];
     try{
      eng.w.postMessage('ucinewgame');
-     for(const f of fens){if(Q.stop)return;E.push(await evalPos(eng,f,depth));Q.pos++;progress()}
+     for(const f of fens){if(!live_())return;E.push(await evalPos(eng,f,depth));Q.pos++;progress()}
+     if(!live_())return;
      const s=summarize(P,E,g);
-     const rec={schema:SCHEMA,engine:ENGINE_ID,depth,at:Date.now(),ev:E.map(enc),best:E.map(e=>e.best||''),sum:s};
+     const rec={schema:SCHEMA,engine:ENGINE_ID,depth,ph:keyOf(g.pgn),at:Date.now(),ev:E.map(enc),best:E.map(e=>e.best||''),sum:s};
      await put('ana',g.key,rec);
-     S.ana.set(g.key,rec);Q.done++;finished.push(g);progress(true);
+     S.ana.set(g.key,rec);if(!live_())return;Q.done++;finished.push(g);progress(true);
     }catch(err){
+     if(!live_()||eng.dead)return;/* cancelado (troca de usuário ou parada): não conta como falha da partida */
      console.warn('análise falhou',g.key,err);
-     if(err&&(err.name==='QuotaExceededError'||/quota/i.test(err.message||''))){storageErr(err);Q.stop=true;return}
+     if(err&&(err.name==='QuotaExceededError'||/quota/i.test(err.message||''))){storageErr(err);halted=true;Q.run=null;return}
      Q.failed.set(g.key,(Q.failed.get(g.key)||0)+1);Q.pos+=Math.max(0,fens.length-E.length);
      try{await eng.restart()}catch(_){return}
     }
    }
   }));
- }catch(e){console.error(e);LAL.setStatus('err',`Falha no motor: ${e.message}. Tentaremos de novo na próxima atualização.`)}
- Q.running=false;
- if(!Q.stop){LAL.idleStatus();LAL.onAnalysed&&LAL.onAnalysed(finished);LAL.scheduleRender(true)}
+ }catch(e){console.error(e);if(live_())LAL.setStatus('err',`Falha no motor: ${e.message}. Tentaremos de novo na próxima atualização.`)}
+ finally{if(Q.run===run||halted){Q.running=false;if(Q.run===run)Q.run=null}}
+ if(alive(gen)&&!Q.running){LAL.idleStatus();LAL.onAnalysed&&LAL.onAnalysed(finished);LAL.scheduleRender(true)}
 }
 let lastP=0;
 function progress(force){
@@ -326,73 +329,144 @@ function progress(force){
  LAL.setStatus('busy',`Analisando ${Q.done} de ${Q.total} partidas · ${rest}${S.offline?' · sem conexão com a API':''}`,Q.posTotal?Q.pos/Q.posTotal:0);
  if(force)LAL.scheduleRender();
 }
-function stopQueue(){Q.stop=true;Q.engines.forEach(e=>e.kill());Q.engines=[];Q.running=false}
+function stopQueue(){Q.run=null;Q.engines.forEach(e=>e.kill());Q.engines=[];Q.running=false}
 Object.assign(LAL,{runQueue,stopQueue});
 
 /* ================= sincronização com a API ================= */
-let syncing=false,retryT=null;
-async function fetchJSON(url,tries=4){
- let wait=0;
+/* Cada troca de usuário cria uma nova "sessão" (S.gen). Operações de sessões anteriores
+   são canceladas (AbortController) e nunca escrevem no estado nem na interface do usuário novo. */
+let running=null,retryT=null;
+class Cancelled extends Error{constructor(){super('cancelado');this.cancelled=true}}
+const alive=gen=>gen===S.gen;
+function wait(ms,signal){return new Promise((res,rej)=>{if(signal&&signal.aborted)return rej(new Cancelled());const t=setTimeout(res,ms);signal&&signal.addEventListener('abort',()=>{clearTimeout(t);rej(new Cancelled())},{once:true})})}
+function retryAfter(h){if(!h)return 0;const n=+h;if(n>=0&&isFinite(n))return n*1000;const d=Date.parse(h);return d?Math.max(0,d-Date.now()):0}
+/* GET com tempo limite, repetição em 429/5xx/tempo esgotado e respeito ao Retry-After.
+   fresh=true revalida no servidor (o navegador envia If-None-Match/If-Modified-Since por conta própria);
+   fresh=false deixa o navegador usar a cópia ainda válida segundo o Cache-Control da API. */
+async function fetchJSON(url,o){
+ o=typeof o==='number'?{tries:o}:(o||{});const tries=o.tries||4,signal=o.signal,gen=o.gen??S.gen;
+ let pause=0;
  for(let k=0;;k++){
-  if(wait)await sleep(wait);
-  let r;
-  try{r=await fetch(url,{cache:'no-cache'})}
-  catch(e){if(k<1){wait=1500;continue}const er=new Error('Sem conexão com a API');er.offline=true;throw er}
-  if(r.ok){try{return await r.json()}catch(e){const er=new Error('Resposta inválida da API');er.status=r.status;throw er}}
+  if(pause)await wait(pause,signal);
+  const ac=new AbortController();const onAbort=()=>ac.abort();signal&&signal.addEventListener('abort',onAbort,{once:true});
+  const tm=setTimeout(()=>ac.abort(),o.timeout||20000);
+  let r,text;
+  try{r=await fetch(url,{cache:o.fresh===false?'default':'no-cache',signal:ac.signal});text=r.ok?await r.text():''}
+  catch(e){
+   clearTimeout(tm);signal&&signal.removeEventListener('abort',onAbort);
+   if(signal&&signal.aborted)throw new Cancelled();
+   const timeout=ac.signal.aborted;
+   if(k<(timeout?tries-1:1)){pause=timeout?[3e3,8e3,20e3][k]||20e3:1500;if(alive(gen)&&timeout)LAL.setStatus('busy',`A API demorou para responder. Nova tentativa em ${Math.round(pause/1000)} s…`);continue}
+   const er=new Error(timeout?'A API não respondeu a tempo':'Sem conexão com a API');er.offline=!timeout;er.timeout=timeout;throw er;
+  }
+  clearTimeout(tm);signal&&signal.removeEventListener('abort',onAbort);
+  if(r.ok){let j;try{j=JSON.parse(text)}catch(e){const er=new Error('Resposta inválida da API');er.status=r.status;throw er}
+   const cc=r.headers.get('cache-control')||'';const ma=/max-age=(\d+)/.exec(cc);
+   return{j,h:keyOf(text),maxAge:ma?+ma[1]*1000:null,lm:r.headers.get('last-modified')||null}}
   if((r.status===429||r.status>=500)&&k<tries-1){
-   const ra=+r.headers.get('Retry-After');
-   wait=ra>0?ra*1000:(r.status===429?[20e3,40e3,60e3][k]:[2e3,6e3,15e3][k])||60e3;
-   LAL.setStatus('busy',r.status===429?`A API pediu uma pausa. Nova tentativa em ${Math.round(wait/1000)} s…`:`A API está instável (${r.status}). Nova tentativa em ${Math.round(wait/1000)} s…`);
+   pause=retryAfter(r.headers.get('Retry-After'))||(r.status===429?[20e3,40e3,60e3][k]:[2e3,6e3,15e3][k])||60e3;pause=Math.min(pause,5*6e4);
+   if(alive(gen))LAL.setStatus('busy',r.status===429?`A API pediu uma pausa. Nova tentativa em ${Math.round(pause/1000)} s…`:`A API está instável (${r.status}). Nova tentativa em ${Math.round(pause/1000)} s…`);
    continue;
   }
-  const er=new Error('HTTP '+r.status);er.status=r.status;throw er;
+  const er=new Error('HTTP '+r.status);er.status=r.status;er.retry=retryAfter(r.headers.get('Retry-After'));throw er;
  }
 }
-LAL.fetchJSON=fetchJSON;
+LAL.fetchJSON=async(url,o)=>(await fetchJSON(url,o)).j;
 function recentMonth(ym){const d=new Date(),p=new Date(d.getFullYear(),d.getMonth()-1,1);const f=x=>x.getFullYear()+'/'+String(x.getMonth()+1).padStart(2,'0');return ym>=f(p)}
+function monthAge(ym){const [y,m]=ym.split('/').map(Number);return Date.now()-new Date(y,m,1).getTime()}/* tempo desde o fim do mês */
 const encU=u=>encodeURIComponent(u);
-async function sync(manual){
- if(syncing||!S.user)return;syncing=true;clearTimeout(retryT);
- const u=S.user;let add=0,fails=0,skipped=0;
+const MIN_RECENT=10*6e4,MAX_CACHE=12*36e5;
+/* quando um mês precisa ser consultado de novo */
+function monthDue(ym,m,manual){
+ if(!m||!m.done&&!recentMonth(ym))return true;/* nunca concluído */
+ const age=Date.now()-(m.at||0);
+ if(recentMonth(ym)){if(manual)return true;return age>=clamp(m.maxAge||0,MIN_RECENT,MAX_CACHE)}
+ /* meses encerrados: revalidar de vez em quando (precisão oficial e correções chegam depois) */
+ return monthAge(ym)<60*864e5?age>7*864e5:age>30*864e5;
+}
+/* campos que podem mudar sem alterar a partida em si */
+const META=['offAcc','elo','oelo','res','how','opening','url','ts','cls','tc','rated','opp'];
+function mergeRecord(old,r){
+ if(old.pgn!==r.pgn)return{kind:'pgn',rec:{...old,...r}};
+ const upd={};for(const f of META){const v=r[f];if(v==null&&old[f]!=null)continue;if(v!==old[f])upd[f]=v}
+ return Object.keys(upd).length?{kind:'meta',rec:{...old,...upd},upd}:null;
+}
+LAL.mergeRecord=mergeRecord;
+function sync(manual){
+ if(!S.user)return Promise.resolve();
+ if(running&&running.gen===S.gen){if(manual)running.again=true;return running.p}
+ const prev=running;if(prev)prev.ctrl.abort();
+ clearTimeout(retryT);
+ const job={gen:S.gen,user:S.user,ctrl:new AbortController(),again:false};
+ job.p=(prev?prev.p.catch(()=>{}):Promise.resolve()).then(()=>doSync(job,manual)).catch(e=>{if(!e.cancelled)console.warn(e)}).finally(()=>{
+  if(running===job){running=null;if(job.again&&alive(job.gen))sync(true);else if(alive(job.gen)&&!Q.running&&S.sync.state==='busy')LAL.idleStatus()}
+ });
+ running=job;return job.p;
+}
+async function doSync(job,manual){
+ const {gen,user:u,ctrl}=job;const sig=ctrl.signal;const chk=()=>{if(!alive(gen)||sig.aborted)throw new Cancelled()};
+ const F=(url,o={})=>fetchJSON(url,{...o,gen,signal:sig});
+ let add=0,meta=0,pgn=0,fails=0;
  try{
-  LAL.setStatus('busy','Verificando sua conta…');
+  chk();LAL.setStatus('busy','Verificando sua conta…');
   if(manual||!S.profile||Date.now()-(S.profAt||0)>6*36e5){
-   try{S.profile=await fetchJSON(API+encU(u));S.profAt=Date.now();kvU('profile',S.profile);kvU('profAt',S.profAt)}
-   catch(e){if(e.status===404){LAL.setStatus('err','Usuário não encontrado na API. Confira o nome nas configurações.');syncing=false;return}if(e.offline)throw e}
-   try{S.stats=await fetchJSON(API+encU(u)+'/stats');kvU('stats',S.stats)}catch(e){if(e.offline)throw e}
-   LAL.updMe&&LAL.updMe();
+   try{const r=await F(API+encU(u),{fresh:manual});chk();S.profile=r.j;S.profAt=Date.now();kvU('profile',S.profile);kvU('profAt',S.profAt)}
+   catch(e){if(e.cancelled)throw e;if(e.status===404){chk();LAL.setStatus('err','Usuário não encontrado na API. Confira o nome nas configurações.');return}if(e.offline||e.timeout)throw e}
+   try{const r=await F(API+encU(u)+'/stats',{fresh:manual});chk();S.stats=r.j;kvU('stats',S.stats)}catch(e){if(e.cancelled||e.offline||e.timeout)throw e}
+   chk();LAL.updMe&&LAL.updMe();
   }
-  const arch=(await fetchJSON(API+encU(u)+'/games/archives')).archives||[];
+  const ar=await F(API+encU(u)+'/games/archives',{fresh:manual});chk();
+  const arch=ar.j.archives||[];
   const sel=(S.cfg.months>=999?arch:arch.slice(-S.cfg.months)).slice().reverse();
-  const todo=sel.filter(url=>{const ym=url.slice(-7);const m=S.months[ym];if(!m)return true;if(m.done&&!recentMonth(ym))return false;if(manual)return true;if(Date.now()-(m.at||0)<10*6e4){skipped++;return false}return true});
+  let oldBudget=manual?99:2;/* poucas revalidações de meses antigos por vez */
+  const todo=sel.filter(url=>{const ym=url.slice(-7);const m=S.months[ym];if(!monthDue(ym,m,manual))return false;if(m&&m.done&&!recentMonth(ym)){if(oldBudget<=0)return false;oldBudget--}return true});
+  const seen=new Set();
   for(const [k,url] of todo.entries()){
-   if(S.user!==u)break;
-   const ym=url.slice(-7);
+   chk();const ym=url.slice(-7);const m0=S.months[ym];
    LAL.setStatus('busy',`Sincronizando ${ym.slice(5)}/${ym.slice(0,4)} (${k+1} de ${todo.length})…`,todo.length>1?k/todo.length:null);
-   let data;
-   try{data=await fetchJSON(url)}
-   catch(e){if(e.offline)throw e;if(e.status===404||e.status===410){S.months[ym]={done:true,at:Date.now(),n:0};continue}fails++;continue}
-   const batch=[];let n=0;
-   for(const g of data.games||[]){const r=recFromJSON(g,u);if(!r)continue;n++;if(!S.games.has(r.key))batch.push([r.key,r])}
-   try{await putMany('games',batch)}catch(e){storageErr(e);fails++;break}
-   const first=!S.lastSync;batch.forEach(([key,r])=>{S.games.set(key,r);byKey.set(keyOf(key),r);if(!first)S.fresh.add(key)});add+=batch.length;
-   S.months[ym]={done:!recentMonth(ym),at:Date.now(),n};
+   let r;
+   try{r=await F(url,{fresh:manual||recentMonth(ym)})}
+   catch(e){if(e.cancelled||e.offline)throw e;chk();if(e.status===404||e.status===410){S.months[ym]={done:true,at:Date.now(),n:0};await kvU('months',S.months);continue}fails++;continue}
+   chk();
+   const base={done:!recentMonth(ym),at:Date.now(),h:r.h,maxAge:r.maxAge,lm:r.lm};
+   if(m0&&m0.h===r.h){S.months[ym]={...m0,...base,n:m0.n};await kvU('months',S.months);continue}/* conteúdo idêntico: nada a processar */
+   const batch=[],anaDel=[];let n=0;const first=!S.lastSync;const fresh=[];
+   for(const g of r.j.games||[]){
+    const rec=recFromJSON(g,u);if(!rec)continue;
+    if(seen.has(rec.key))continue;seen.add(rec.key);n++;/* partidas repetidas na resposta contam uma vez */
+    const old=S.games.get(rec.key);
+    if(!old){batch.push([rec.key,rec]);fresh.push(rec);continue}
+    const mg=mergeRecord(old,rec);if(!mg)continue;
+    batch.push([rec.key,mg.rec]);
+    if(mg.kind==='pgn'){pgn++;anaDel.push(rec.key)}else meta++;
+   }
+   try{await putMany('games',batch);if(anaDel.length)await delMany('ana',anaDel)}catch(e){chk();storageErr(e);fails++;break}
+   chk();
+   batch.forEach(([key,rec])=>{S.games.set(key,rec);byKey.set(keyOf(key),rec)});
+   anaDel.forEach(k=>{S.ana.delete(k);Q.failed.delete(k)});
+   fresh.forEach(rec=>{if(!first)S.fresh.add(rec.key)});add+=fresh.length;
+   S.months[ym]={...base,n};
    await kvU('months',S.months);
    if(batch.length)LAL.scheduleRender();
-   await sleep(150);
+   await wait(150,sig);
   }
-  if(S.user!==u){syncing=false;return}
-  S.lastSync=Date.now();kvU('lastSync',S.lastSync);S.offline=false;
+  chk();
+  S.lastSync=Date.now();kvU('lastSync',S.lastSync);S.offline=false;S.syncFails=fails;
   if(fails){LAL.toast(`${fails} mês(es) não puderam ser baixados agora. Eles serão tentados de novo na próxima atualização.`);retryT=setTimeout(()=>sync(),5*6e4)}
-  if(add)LAL.toast(add===1?'1 partida nova encontrada.':`${add} partidas novas encontradas.`);
+  const parts=[];if(add)parts.push(add===1?'1 partida nova':`${add} partidas novas`);if(meta)parts.push(`${meta} atualizada${meta>1?'s':''} (rating ou precisão oficial)`);if(pgn)parts.push(`${pgn} com lances corrigidos, que ser${pgn>1?'ão':'á'} reanalisada${pgn>1?'s':''}`);
+  if(parts.length)LAL.toast(parts.join(' · ')+'.');
   else if(manual&&!fails)LAL.toast('Tudo em dia. Nenhuma partida nova.');
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
  }catch(e){
+  if(e.cancelled||!alive(gen))throw new Cancelled();
   console.warn(e);S.offline=!!e.offline;
-  LAL.setStatus('err',e.offline?'Sem conexão com a API. Mostrando dados salvos; nova tentativa em 1 minuto.':e.status===429?'A API limitou as consultas. Nova tentativa em 2 minutos.':`A API respondeu ${e.status||'com erro'}. Nova tentativa em 1 minuto.`);
-  retryT=setTimeout(()=>sync(),e.status===429?12e4:6e4);syncing=false;LAL.scheduleRender(true);runQueue();return;
+  const ms=e.status===429?Math.max(e.retry||0,12e4):6e4;
+  LAL.setStatus('err',e.offline?'Sem conexão com a API. Mostrando dados salvos; nova tentativa em 1 minuto.':e.timeout?'A API não respondeu a tempo. Nova tentativa em 1 minuto.':e.status===429?`A API limitou as consultas. Nova tentativa em ${Math.round(ms/6e4)} min.`:`A API respondeu ${e.status||'com erro'}. Nova tentativa em 1 minuto.`);
+  retryT=setTimeout(()=>sync(),ms);LAL.scheduleRender(true);runQueue();return;
  }
- syncing=false;LAL.scheduleRender(true);runQueue();if(!Q.running)LAL.idleStatus();
+ LAL.scheduleRender(true);runQueue();if(!Q.running)LAL.idleStatus();
 }
-LAL.sync=sync;LAL.isSyncing=()=>syncing;LAL.recentMonth=recentMonth;
+/* encerra tudo que pertence à sessão atual (usado na troca de usuário) */
+function newSession(){S.gen++;S.syncFails=0;if(running)running.ctrl.abort();clearTimeout(retryT);stopQueue()}
+LAL.sync=sync;LAL.isSyncing=()=>!!running&&running.gen===S.gen;LAL.recentMonth=recentMonth;LAL.monthDue=monthDue;LAL.newSession=newSession;
 }

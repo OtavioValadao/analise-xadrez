@@ -26,7 +26,8 @@ const IC={
  sun:'<circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
  auto:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17Z" fill="currentColor"/>',
  down:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
- retry:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+ retry:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+ info:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
 };
 const ico=(n,c='',sz)=>`<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true"${sz?` width="${sz}" height="${sz}"`:''}>${IC[n]}</svg>`;
 const logo=()=>`<svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><path d="M9 25h14v-3H9zm2-5h10l-2-7 3-3-4-3-2 2-2-2-4 3 3 3z" fill="#fff"/></svg>`;
@@ -39,6 +40,7 @@ function setStatus(state,text,p){
 }
 function idleStatus(){
  if(LAL.isSyncing()||Q.running)return;
+ if(S.syncFails){setStatus('err',`${S.syncFails} mês(es) não puderam ser baixados agora (a API respondeu com erro). Nova tentativa em alguns minutos.`);return}
  setStatus(S.offline?'err':'ok',S.offline?'Sem acesso à API. Mostrando dados salvos.':S.lastSync?`Tudo em dia · atualizado ${ago(S.lastSync)}`:'Pronto');
 }
 function toast(t,o={}){
@@ -81,7 +83,7 @@ function boardSVG(o){
  if(hit)for(let r=0;r<8;r++)for(let f=0;f<8;f++){const F=flip?7-f:f,R=flip?7-r:r;const sq=String.fromCharCode(97+F)+(8-R);s+=`<rect class="hit" data-sq="${sq}" x="${f*40}" y="${r*40}" width="40" height="40"><title>${sq}</title></rect>`}
  return s+'</svg>';
 }
-function promoPicker(color){return `<div class="promo" role="dialog" aria-label="Escolha a promoção"><div>${['q','r','b','n'].map(p=>`<button type="button" data-promo="${p}" aria-label="${PIECE[p]}"><svg viewBox="0 0 40 40"><use href="#p-${color}${p}"/></svg></button>`).join('')}</div></div>`}
+function promoPicker(color){return `<div class="promo" role="dialog" aria-label="Escolha a promoção"><div>${['q','r','b','n'].map(p=>`<button type="button" data-promo="${p}" aria-label="${PIECE[p]}"><svg viewBox="0 0 40 40"><use href="#p-${color}${p}"/></svg></button>`).join('')}</div><button type="button" class="btn sm pc" data-promo-x>Cancelar</button></div>`}
 Object.assign(LAL,{boardSVG,promoPicker});
 
 /* ================= gráficos ================= */
@@ -274,13 +276,13 @@ VIEWS.partida=function(){
  const crit=ok?a.sum.errs:[];const wide=innerWidth>1100;
  const accTxt=ok?`<span class="tag b" title="Estimada pelo Stockfish">Precisão estimada ${fmt(a.sum.acc,1)}%</span>${g.offAcc!=null?` <span class="tag n" title="Informada pela API">oficial ${fmt(g.offAcc,1)}%</span>`:''}`:g.offAcc!=null?`<span class="tag n">Precisão oficial ${fmt(g.offAcc,1)}%</span>`:'';
  const pbar=p=>`<div class="pl"><span><span class="side-dot ${p.c}"></span><b>${esc(p.n)}</b> <span class="mut num">${p.e??''}</span></span><span class="num mut clk" data-clk="${p.c}"></span></div>`;
- return `<div class="pg-h"><div><a href="#partidas" class="sm" style="display:inline-flex;align-items:center;gap:4px;min-height:32px">${ico('back','',14)}Partidas</a><h1 style="margin-top:2px"><span class="${g.res}">${RES[g.res]}</span> contra ${esc(g.opp)}</h1><p>${esc(g.opening)} · ${CLN[g.cls]} ${esc(fmtTC(g.tc))} · ${fdate(g.ts)} ${ftime(g.ts)}${HOW[g.how]?' · '+HOW[g.how]:''}</p><div style="display:flex;gap:6px;flex-wrap:wrap">${accTxt}</div></div>${g.url?`<a class="btn" href="${esc(g.url)}" target="_blank" rel="noopener">${ico('ext')}Abrir no site</a>`:''}</div>
+ return `<div class="pg-h vh"><div><a href="#partidas" class="sm" style="display:inline-flex;align-items:center;gap:4px;min-height:32px">${ico('back','',14)}Partidas</a><h1 style="margin-top:2px"><span class="${g.res}">${RES[g.res]}</span> contra ${esc(g.opp)}</h1><p>${esc(g.opening)} · ${CLN[g.cls]} ${esc(fmtTC(g.tc))} · ${fdate(g.ts)} ${ftime(g.ts)}${HOW[g.how]?' · '+HOW[g.how]:''}</p><div style="display:flex;gap:6px;flex-wrap:wrap">${accTxt}</div></div>${g.url?`<a class="btn" href="${esc(g.url)}" target="_blank" rel="noopener">${ico('ext')}Abrir no site</a>`:''}</div>
  <div class="vw"><div>
   <div class="players" style="margin-bottom:6px">${pbar(S.view.flip?bot:top)}</div>
   <div class="bwrap bstage"><div class="evbar" id="evb" aria-hidden="true"><i></i></div><div id="bd"></div></div>
   <div class="players" style="margin-top:6px">${pbar(S.view.flip?top:bot)}</div>
   <div class="navbar" role="group" aria-label="Navegar pelos lances"><button data-nv="first" aria-label="Início">${ico('first')}</button><button class="main" data-nv="prev" aria-label="Lance anterior">${ico('prev')}</button><button class="main" data-nv="next" aria-label="Próximo lance">${ico('next')}</button><button data-nv="last" aria-label="Fim">${ico('last')}</button></div>
-  <div class="tools"><button class="icon-btn" data-nv="flip" aria-label="Girar tabuleiro">${ico('flip')}</button><button class="icon-btn" data-nv="best" aria-label="Mostrar melhor lance" aria-pressed="${S.view.best}">${ico('bulb')}</button>${crit.length?`<button class="icon-btn" data-nv="crit" aria-label="Próximo momento crítico">!</button>`:''}</div>
+  <div class="tools"><button class="icon-btn" data-nv="flip" aria-label="Girar tabuleiro">${ico('flip')}</button><button class="icon-btn" data-nv="best" aria-label="Mostrar melhor lance" aria-pressed="${S.view.best}">${ico('bulb')}</button>${crit.length?`<button class="icon-btn" data-nv="crit" aria-label="Próximo momento crítico">!</button>`:''}${g.url?`<a class="icon-btn vh-ext" href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="Abrir no site de origem">${ico('ext')}</a>`:''}<span class="evv num" id="evv" title="Avaliação do motor (brancas)"></span></div>
   <div class="note" id="mvnote" style="margin-top:12px" aria-live="polite"></div></div>
  <div class="grid" style="gap:14px;align-content:start">
   ${ok?postSummary(g,a):`<div class="card"><h3>Resumo da partida</h3><p class="sm mut" style="margin:6px 0 0">${(Q.failed.get(g.key)||0)>=2?'A análise desta partida falhou duas vezes neste aparelho. Use “Reanalisar tudo” nas configurações para tentar de novo.':'A análise desta partida ainda não terminou. O resumo aparece aqui automaticamente.'}</p></div>`}
@@ -300,7 +302,7 @@ AFTER.partida=()=>{
   const k=V.ply;const fen=k===0?P.plies[0]?.fen||new Chess().fen():(P.plies[k]?P.plies[k].fen:P.final);const lp=P.plies[k-1];
   const arrows=[];if(V.best&&a&&a.best[k])arrows.push([a.best[k],'b']);
   $('#bd').innerHTML=boardSVG({fen,flip:V.flip,hl:lp?[lp.u.slice(0,2),lp.u.slice(2,4)]:[],arrows,label:lp?'Posição após '+label(lp):'Posição inicial'});
-  const eb=$('#evb');if(a){eb.querySelector('i').style.height=wpW(a.ev[k])+'%';eb.style.transform=V.flip?'rotate(180deg)':'';eb.style.visibility=''}else eb.style.visibility='hidden';
+  const eb=$('#evb');if(a){eb.style.setProperty('--w',wpW(a.ev[k])+'%');eb.classList.toggle('fl',V.flip);eb.style.visibility='';const e0=dec(a.ev[k]);$('#evv').textContent=e0.end==='mate'?'#':e0.mate!=null?(e0.mate>0?'M':'−M')+Math.abs(e0.mate):(e0.cp>0?'+':e0.cp<0?'−':'')+fmt(Math.abs(e0.cp)/100,1)}else{eb.style.visibility='hidden';$('#evv').textContent=''}
   const last={w:null,b:null};for(let i=0;i<k;i++){const p=P.plies[i];if(p.clk!=null)last[p.c]=p.clk}
   document.querySelectorAll('[data-clk]').forEach(el=>{const c=el.dataset.clk;el.textContent=clk(last[c]??P.tc.base)});
   document.querySelectorAll('#mvs button').forEach(b=>b.classList.toggle('on',+b.dataset.ply===k-1));

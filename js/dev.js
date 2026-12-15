@@ -132,17 +132,114 @@ function recommendations(A,band,sk){
 }
 document.addEventListener('click',e=>{const a=e.target.closest('[data-goanalise]');if(a)S.ui.sub=a.dataset.goanalise});
 
+/* ================= diagnóstico inteligente =================
+   Oito áreas, cada uma com métrica, referência da faixa, gravidade (0 a 1), confiança (amostra / mínimo)
+   e tamanho da amostra. Áreas sem amostra mínima aparecem, mas não entram na prioridade. */
+const AREA_TAGS={rei:['mate_permitido','sem_roque'],tat:['tatica_perdida','mate_perdido','mate_lento'],pec:['deixou_peca'],cnv:['vitoria_escapou'],tmp:['pressa','apuro_tempo'],abe:[],mei:[],fin:[]};
+const AREA_PH={abe:'o',mei:'m',fin:'e'};
+function posCount(A,ts,ph){return A.reduce((s,x)=>s+x.a.sum.errs.filter(o=>ph?o.ph===ph&&(o.cls==='b'||o.cls==='m'):o.tags.some(t=>ts.includes(t))).length,0)}
+function trainStat(ts,ph){const since=Date.now()-60*864e5;const E=S.tlog.filter(e=>e.t>since&&e.q!=null&&(ph?e.ph===ph:(e.tags||[]).some(t=>ts.includes(t))));return E.length>=5?{n:E.length,first:E.filter(e=>e.k==='first').length/E.length}:null}
+function diagnosis(A,band){
+ const R=A.slice(0,40);const g=band.g;const N=R.length;const sev=(v,good,bad)=>clamp((v-good)/(bad-good),0,1);
+ const cv=conv(R),ck=clock(R);const L=[];
+ const per=ts=>perGame(R,ts);
+ L.push({k:'rei',n:'Segurança do rei',v:N?per(AREA_TAGS.rei):null,fmt:v=>fmt(v,2)+' por partida',ref:`até ${fmt(g.graves*.25,2)}`,s:v=>sev(v,g.graves*.25,g.graves*.8),n0:N,min:MIN.diag,unit:'partidas',txt:'Mates permitidos e rei no centro sem roque.'});
+ L.push({k:'tat',n:'Cálculo tático',v:N?per(AREA_TAGS.tat):null,fmt:v=>fmt(v,2)+' por partida',ref:`até ${fmt(g.graves*.5,2)}`,s:v=>sev(v,g.graves*.5,g.graves*1.5),n0:N,min:MIN.diag,unit:'partidas',txt:'Táticas não vistas e mates perdidos ou mais lentos.'});
+ L.push({k:'pec',n:'Peças desprotegidas',v:N?per(AREA_TAGS.pec):null,fmt:v=>fmt(v,2)+' por partida',ref:`até ${fmt(g.graves*.3,2)}`,s:v=>sev(v,g.graves*.3,g.graves),n0:N,min:MIN.diag,unit:'partidas',txt:'Lances depois dos quais o adversário captura uma peça sua.'});
+ L.push({k:'cnv',n:'Conversão de vantagem',v:cv.v,fmt:v=>fmt(v)+'% convertidas',ref:`${g.conv}% ou mais`,s:v=>sev(g.conv-v,0,35),n0:cv.n,min:MIN.conv,unit:'posições ganhas',txt:'Partidas em que você chegou a 90%+ de chance de vencer.'});
+ L.push({k:'tmp',n:'Gestão do tempo',v:ck.v,fmt:v=>`${fmt(ck.to)}% de derrotas por tempo · ${fmt(v)}% com relógio ok no lance 20`,ref:'até 5% de derrotas por tempo e 70% ou mais com relógio ok',s:v=>Math.max(sev(70-v,0,40),ck.to!=null?sev(ck.to,5,25):0),n0:ck.n,min:MIN.clock,unit:'partidas com relógio',txt:'Relógio registrado no PGN: tempo restante no lance 20 e derrotas por tempo.'});
+ const EO=R.map(x=>x.a.sum.evalOpen).filter(v=>v!=null);
+ L.push({k:'abe',n:'Aberturas',v:EO.length?mean(EO):null,fmt:v=>(v>0?'+':'')+fmt(v/100,2)+' ao sair da abertura',ref:'−0,30 ou melhor',s:v=>sev(-v,30,180),n0:EO.length,min:MIN.diag,unit:'partidas',txt:'Avaliação média do motor no fim da abertura, do seu lado.'});
+ for(const [k,n] of [['mei','Meio-jogo'],['fin','Finais']]){const P=phaseStats(R,AREA_PH[k]);L.push({k,n,v:P.acc,fmt:v=>fmt(v,1)+'% de precisão',ref:`${g.acc}% ou mais`,s:v=>sev(g.acc-v,0,18),n0:P.n,min:MIN.phase,unit:'lances',games:R.filter(x=>x.a.sum.phase[AREA_PH[k]].n>0).length,txt:k==='mei'?'Precisão estimada nos lances de meio-jogo.':'Precisão estimada nos lances de final.'})}
+ L.forEach(a=>{a.ok=a.v!=null&&a.n0>=a.min;a.games=a.games??(a.unit==='partidas'?a.n0:N);a.pos=a.k==='cnv'?null:posCount(R,AREA_TAGS[a.k],AREA_PH[a.k]);a.sev=a.ok?a.s(a.v):null;a.conf=a.ok?Math.min(1,a.n0/(a.min*2)):a.n0/a.min;a.pri=a.ok?a.sev*(.5+.5*a.conf):null;a.tr=trainStat(AREA_TAGS[a.k],AREA_PH[a.k])});
+ return L;
+}
+function cycle(A,band,force){
+ const L=diagnosis(A,band);const now=Date.now();
+ const top=L.filter(a=>a.ok&&a.sev>=.15).sort((a,b)=>b.pri-a.pri).slice(0,3).map(a=>a.k);
+ if(force||!S.cycle||now-S.cycle.at>7*864e5||S.cycle.n!==undefined&&Math.abs(A.length-S.cycle.n)>=15){S.cycle={at:now,ids:top,n:A.length};kvU('cycle',S.cycle)}
+ return{L,ids:S.cycle.ids.filter(k=>L.find(a=>a.k===k))};
+}
+/* pesos usados pelo treino para escolher posições do ciclo atual */
+LAL.cycleWeights=function(){
+ if(!S.cycle||!S.cycle.ids||!S.cycle.ids.length)return null;const tags={},ph={};
+ S.cycle.ids.forEach((k,i)=>{const w=[.8,.6,.4][i]||.3;(AREA_TAGS[k]||[]).forEach(t=>tags[t]=Math.max(tags[t]||0,w));if(AREA_PH[k])ph[AREA_PH[k]]=w*.6});
+ return{tags,ph};
+};
+function areaLink(a){if(a.k==='cnv'||a.k==='fin')return `<a class="btn sm" href="#treino" data-tsub="finais">${ico('book')}Finais</a>`;if(a.k==='abe')return `<a class="btn sm" href="#analise" data-goanalise="aberturas">Repertório</a>`;if(a.k==='tmp')return `<a class="btn sm" href="#treino" data-tema="pressa" data-tsub="livre">${ico('target')}Treinar</a>`;const t=AREA_TAGS[a.k][0]||AREA_PH[a.k];return `<a class="btn sm" href="#treino" data-tema="${t}" data-tsub="livre">${ico('target')}Treinar</a>`}
+const SEV=s=>s>=.66?['Prioridade alta','r']:s>=.33?['Atenção','y']:s>=.15?['Leve','b']:['Dentro da meta','g'];
+function diagView(A,band){
+ const {L,ids}=cycle(A,band);const cyc=ids.map(k=>L.find(a=>a.k===k));const rest=L.filter(a=>!ids.includes(a.k)).sort((a,b)=>(b.pri??-1)-(a.pri??-1));
+ const card=(a,rank)=>{const [sl,sc]=a.ok?SEV(a.sev):['Amostra insuficiente','n'];
+  return `<div class="card diag${rank?' cyc':''}"><div class="card-h" style="margin:0 0 6px"><h3>${rank?`<span class="st">${rank}</span>`:''}${esc(a.n)}</h3><span class="lvl ${sc}">${sl}</span></div>
+  ${a.ok?`<div><span class="v num">${a.fmt(a.v)}</span></div><div class="sm mut">Referência da faixa: ${a.ref}</div>`:`<div class="insuf">Ainda não há dados suficientes: ${a.n0} de ${a.min} ${a.unit}.</div>`}
+  <p class="sm mut" style="margin:6px 0 0">${esc(a.txt)}</p>
+  <p class="sm faint" style="margin:6px 0 0">Base: ${a.games} partida${a.games===1?'':'s'}${a.unit!=='partidas'?` · ${a.n0} ${a.unit}`:''}${a.pos!=null?` · ${a.pos} posiç${a.pos===1?'ão':'ões'} com erro`:''}${a.ok?` · confiança ${a.conf>=1?'boa':a.conf>=.75?'média':'baixa'}`:''}</p>
+  ${a.tr?`<p class="sm" style="margin:6px 0 0">No treino: ${fmt(a.tr.first*100)}% de primeira em ${a.tr.n} tentativas (60 dias).</p>`:''}
+  <div style="margin-top:10px">${areaLink(a)}</div></div>`};
+ return `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Próximo ciclo de treino</h3><span class="sm faint">desde ${fdate(S.cycle.at)} · <button class="lnk" data-act="recycle">recalcular</button></span></div>
+ ${cyc.length?`<p class="sm mut" style="margin:0 0 10px">As áreas abaixo têm prioridade = gravidade × confiança da amostra. O treino de hoje passa a escolher mais posições delas. O ciclo é revisto a cada 7 dias ou a cada 15 partidas novas.</p><div class="grid g3">${cyc.map((a,i)=>card(a,i+1)).join('')}</div>`:`<p class="mut sm">${A.length<MIN.diag?`Com ${A.length} partidas analisadas ainda não dá para definir prioridades (mínimo ${MIN.diag}).`:'Nenhuma área está fora da referência da sua faixa. Continue o treino diário.'}</p>`}</div>
+ <h3 style="margin:0 0 10px">Demais áreas</h3><div class="grid g3" style="margin-bottom:16px">${rest.map(a=>card(a,0)).join('')}</div>
+ <div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:10px">Últimas 10 contra últimas 30 partidas</h3>${compare(A)}</div>
+ <p class="sm faint">Diagnóstico calculado com as últimas ${Math.min(40,A.length)} partidas analisadas. Referências pela faixa de rating ${band.nome}. São estimativas a partir da análise do motor, não um veredito: amostras pequenas não geram conclusões.</p>`;
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-act=recycle]')){const A=analysed(),mc=mainClass(myGames());const band=BANDS.find(b=>(curRating(mc)||1000)<b.max);cycle(A,band,true);render();toast('Ciclo recalculado com os dados atuais.')}});
+
+/* ================= diário de evolução (indicadores internos do treino) ================= */
+const wkStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+function agg(E){const V=E.filter(e=>e.q!=null);const ms=V.map(e=>e.ms).filter(v=>v!=null&&v<30*6e4);const H=V.filter(e=>e.h>0);
+ return{n:V.length,first:V.filter(e=>e.k==='first').length,ok:V.filter(e=>e.q>=3).length,hint:H.length,hintOk:H.filter(e=>e.q>=3).length,second:V.filter(e=>e.k==='second').length,ms:ms.length?mean(ms):null,eng:E.filter(e=>e.k==='engine').length}}
+const pc=(a,b)=>b?fmt(a/b*100)+'%':'–';
+function diario(){
+ const T=S.tlog;const now=Date.now();
+ if(!T.length)return `<div class="card empty"><h3>O diário começa no primeiro exercício</h3><p>Cada posição resolvida no Treino entra aqui: acerto de primeira, com dica, na segunda tentativa e tempo de resolução.</p><a class="btn pri" href="#treino" data-tsub="sessao">${ico('target')}Ir para o treino</a></div>`;
+ const W=[];for(let k=7;k>=0;k--){const s=wkStart(now)-k*7*864e5;W.push({s,...agg(T.filter(e=>e.t>=s&&e.t<s+7*864e5))})}
+ const M=[];const d0=new Date();for(let k=0;k<6;k++){const d=new Date(d0.getFullYear(),d0.getMonth()-k,1),e=new Date(d0.getFullYear(),d0.getMonth()-k+1,1);const a=agg(T.filter(x=>x.t>=d.getTime()&&x.t<e.getTime()));if(a.n||k===0)M.push({d,...a})}
+ const cur=agg(T.filter(e=>now-e.t<30*864e5)),prv=agg(T.filter(e=>now-e.t>=30*864e5&&now-e.t<60*864e5));
+ const tg={};T.filter(e=>e.q!=null&&now-e.t<60*864e5).forEach(e=>(e.tags||[]).forEach(t=>{tg[t]=tg[t]||{a:[],b:[]};(now-e.t<30*864e5?tg[t].a:tg[t].b).push(e)}));
+ const imp=Object.entries(tg).filter(([t,x])=>x.a.length>=5&&x.b.length>=5).map(([t,x])=>({t,ra:x.a.filter(e=>e.k==='first').length/x.a.length,rb:x.b.filter(e=>e.k==='first').length/x.b.length,na:x.a.length,nb:x.b.length})).map(x=>({...x,d:x.ra-x.rb})).sort((a,b)=>b.d-a.d);
+ const recentG=analysed().filter(x=>now-x.g.ts<14*864e5);
+ const rec=Object.entries(tg).map(([t,x])=>({t,fails:x.a.filter(e=>e.q<3).length,games:recentG.filter(y=>y.a.sum.tags[t]).length})).filter(x=>x.fails>=2&&x.games>=1).sort((a,b)=>b.fails+b.games-(a.fails+a.games)).slice(0,4);
+ const mx=Math.max(1,...W.map(w=>w.n));
+ const kp=(l,v,s)=>`<div class="card kpi"><div class="l">${l}</div><div class="v num">${v}</div><span class="sm mut">${s}</span></div>`;
+ const dd=(a,b)=>prv.n>=10&&b!=null&&a!=null?`<span class="${a>=b?'delta-up':'delta-down'}">${a>=b?'+':''}${fmt((a-b)*100)} pts</span> vs. 30 dias antes`:'';
+ return `<div class="note" style="margin-bottom:14px">${ico('info','',16)} Indicadores internos do treino. <b>Não são rating oficial</b> e não se comparam com o rating das partidas.</div>
+ <div class="grid g4 kpis" style="margin-bottom:16px">${kp('Exercícios (30 dias)',cur.n,`${prv.n} nos 30 dias anteriores`)}${kp('De primeira',pc(cur.first,cur.n),dd(cur.n?cur.first/cur.n:null,prv.n?prv.first/prv.n:null)||`${cur.first} de ${cur.n}`)}${kp('Acerto depois de dica',pc(cur.hintOk,cur.hint),`${cur.hintOk} de ${cur.hint} com dica`)}${kp('Tempo médio',cur.ms!=null?fmt(cur.ms/1000)+' s':'–','por posição resolvida')}</div>
+ <div class="grid g21" style="margin-bottom:16px"><div class="card"><div class="card-h"><h3>Semana a semana</h3><span class="sm faint">últimas 8 semanas</span></div><div class="bars" role="img" aria-label="Exercícios por semana">${W.map(w=>`<div title="Semana de ${fdate(w.s)}: ${w.n} exercícios, ${w.first} de primeira"><i style="height:${w.n/mx*100}%"><b style="height:${w.n?w.first/w.n*100:0}%"></b></i></div>`).join('')}</div><div class="legend" style="margin-top:8px"><span><i style="background:var(--acc)"></i>De primeira</span><span><i style="background:var(--acc2)"></i>Demais</span></div></div>
+ <div class="card"><h3>Temas que melhoraram</h3><p class="sm faint" style="margin:2px 0 8px">Acerto de primeira: últimos 30 dias contra os 30 anteriores, mínimo 5 tentativas em cada período.</p>${imp.length?imp.slice(0,5).map(x=>`<div class="metric-row"><span>${esc(TAGS[x.t].n)}</span><span class="mv ${x.d>=.1?'win':x.d<=-.1?'loss':''}">${fmt(x.rb*100)}% → ${fmt(x.ra*100)}%</span></div>`).join(''):'<p class="mut sm">Ainda não há tentativas suficientes nos dois períodos para comparar temas.</p>'}</div></div>
+ <div class="card" style="margin-bottom:16px"><h3>Erros que ainda se repetem</h3><p class="sm faint" style="margin:2px 0 8px">Temas que você errou no treino nos últimos 30 dias e que também apareceram nas partidas dos últimos 14 dias.</p>${rec.length?rec.map(x=>`<div class="metric-row"><span><button class="lnk" data-tema="${x.t}" data-tsub="livre">${esc(TAGS[x.t].n)}</button></span><span class="sm mut">${x.fails} erros no treino · em ${x.games} de ${recentG.length} partidas</span></div>`).join(''):'<p class="mut sm">Nenhum tema aparece ao mesmo tempo nos erros do treino e nas partidas recentes.</p>'}</div>
+ <div class="card" style="padding:0;margin-bottom:16px"><div class="card-h" style="padding:16px 18px 0"><h3>Por semana</h3></div><div class="scroll"><table class="t stack"><thead><tr><th>Semana de</th><th class="n">Exercícios</th><th class="n">De primeira</th><th class="n">Na 2ª tentativa</th><th class="n">Acerto com dica</th><th class="n">Tempo médio</th></tr></thead><tbody>${W.slice().reverse().filter(w=>w.n).map(w=>`<tr><td>${fdate(w.s)}</td><td class="n">${w.n}</td><td class="n">${pc(w.first,w.n)}</td><td class="n">${w.second}</td><td class="n">${pc(w.hintOk,w.hint)}</td><td class="n">${w.ms!=null?fmt(w.ms/1000)+' s':'–'}</td></tr>`).join('')||'<tr><td colspan="6" class="mut">Sem exercícios nas últimas 8 semanas.</td></tr>'}</tbody></table></div></div>
+ <div class="card" style="padding:0"><div class="card-h" style="padding:16px 18px 0"><h3>Por mês</h3></div><div class="scroll"><table class="t stack"><thead><tr><th>Mês</th><th class="n">Exercícios</th><th class="n">De primeira</th><th class="n">Acerto total</th><th class="n">Acerto com dica</th><th class="n">Tempo médio</th></tr></thead><tbody>${M.map(m=>`<tr><td>${m.d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</td><td class="n">${m.n}</td><td class="n">${pc(m.first,m.n)}</td><td class="n">${pc(m.ok,m.n)}</td><td class="n">${pc(m.hintOk,m.hint)}</td><td class="n">${m.ms!=null?fmt(m.ms/1000)+' s':'–'}</td></tr>`).join('')}</tbody></table></div></div>
+ ${T.some(e=>e.k==='engine')?`<p class="sm faint" style="margin-top:10px">${T.filter(e=>e.k==='engine').length} tentativa(s) não puderam ser conferidas pelo motor e ficaram fora destes números.</p>`:''}`;
+}
+function trainWeeks(){const T=S.tlog;if(!T.length)return '';const now=Date.now();const W=[];for(let k=7;k>=0;k--){const s0=wkStart(now)-k*7*864e5;W.push({s:s0,...agg(T.filter(e=>e.t>=s0&&e.t<s0+7*864e5))})}const mx=Math.max(1,...W.map(w=>w.n));const c=W[7],p=W[6];
+ return `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Treino semana a semana</h3><button class="lnk sm" data-k="psub" data-sub="diario">Ver diário</button></div><p class="sm mut" style="margin:0 0 8px">Esta semana: ${c.n} exercícios, ${pc(c.first,c.n)} de primeira${p.n?` · semana passada: ${p.n}, ${pc(p.first,p.n)}`:''}.</p><div class="bars" style="height:80px" role="img" aria-label="Exercícios por semana nas últimas 8 semanas">${W.map(w=>`<div title="Semana de ${fdate(w.s)}: ${w.n} exercícios"><i style="height:${w.n/mx*100}%"><b style="height:${w.n?w.first/w.n*100:0}%"></b></i></div>`).join('')}</div><p class="sm faint" style="margin:6px 0 0">Indicador interno do treino, não é rating.</p></div>`}
+/* próxima atividade recomendada (Resumo da Evolução) */
+function nextActivity(A,band){
+ const s=LAL.sessionInfo&&LAL.sessionInfo();const hard=LAL.puzzles?LAL.puzzles().filter(LAL.difficult).length:0;
+ if(s&&s.done<s.total)return{t:s.done?'Continuar o treino de hoje':'Começar o treino de hoje',why:`${s.total-s.done} posições das suas partidas, priorizadas pelo diagnóstico · ${s.mins}.`,href:'#treino',tsub:'sessao',b:s.done?'Continuar':'Começar'};
+ if(hard)return{t:'Revisar posições difíceis',why:`${hard} posições que você errou mais de uma vez.`,href:'#treino',tema:'dificeis',tsub:'livre',b:'Revisar'};
+ const loss=analysed().find(x=>x.g.res==='loss'&&!S.lossrev[x.g.key]&&Date.now()-x.g.ts<14*864e5);
+ if(loss)return{t:'Revisar uma derrota recente',why:`Contra ${loss.g.opp} em ${fdate(loss.g.ts)}: encontre os lances decisivos antes de ver a solução.`,href:'#treino',tsub:'derrotas',b:'Revisar'};
+ const nl=LAL.ALL_L&&LAL.ALL_L.find(l=>!S.acad[l.id]?.done);
+ if(nl)return{t:`Final: ${nl.n}`,why:'Próxima lição na trilha de finais.',href:'#treino',tsub:'finais',b:'Estudar'};
+ return{t:'Treinar por tema',why:'Sessão de hoje concluída. Escolha um tema para continuar.',href:'#treino',tsub:'livre',b:'Treinar'};
+}
+
 /* ================= evolução ================= */
 VIEWS.plano=function(){
- const A=analysed(),G=myGames();const sub=S.ui.psub;
+ const A=analysed(),G=myGames();if(S.ui.psub==='competencias')S.ui.psub='diagnostico';const sub=S.ui.psub;
  const mc=mainClass(G),cur=curRating(mc)||1000;const band=BANDS.find(b=>cur<b.max);
- const head=`<div class="pg-h"><div><h1>Evolução</h1><p>Rating em ${CLN[mc]}: ${cur} · faixa ${band.nome} · ${A.length} partidas analisadas.</p></div>${seg('psub',sub,[['resumo','Resumo'],['competencias','Competências'],['plano','Plano']])}</div>`;
+ const head=`<div class="pg-h"><div><h1>Evolução</h1><p>Rating em ${CLN[mc]}: ${cur} · faixa ${band.nome} · ${A.length} partidas analisadas.</p></div>${seg('psub',sub,[['resumo','Resumo'],['diagnostico','Diagnóstico'],['diario','Diário'],['plano','Plano']])}</div>`;
+ if(sub==='diario')return head+diario();
  if(!A.length)return head+`<div class="card empty"><h3>A evolução aparece com as primeiras partidas analisadas</h3><p>Nenhum diagnóstico é mostrado sem dados suficientes.</p></div>`;
  const sk=skills(A);
- if(sub==='competencias')return head+`<div class="grid g2" style="margin-bottom:16px">${sk.map(s=>{const ok=s.n0>=s.min&&s.v!=null;return `<div class="card skill"><div class="card-h" style="margin:0"><h3>${s.n}</h3><span class="sm faint">${s.n0} amostra${s.n0===1?'':'s'}</span></div>${ok?`<div><span class="v num">${s.f(s.v)}</span> <span class="sm mut">${s.u}</span></div>`:insuf(s.n0,s.min,s.k==='cnv'?'posições ganhas':s.k==='tmp'?'partidas com relógio':'partidas analisadas')}<p class="sm mut" style="margin:0">${esc(s.txt)}</p><a class="btn sm" href="#treino" data-tema="${s.tema}" data-tsub="${s.k==='cnv'?'finais':'livre'}" style="justify-self:start">${ico('target')}Treinar</a></div>`}).join('')}</div>
-  <div class="card"><h3 style="margin-bottom:10px">Últimas 10 contra últimas 30 partidas</h3>${compare(A)}</div>`;
+ if(sub==='diagnostico')return head+diagView(A,band);
  if(sub==='plano')return head+plano(A,G,mc,cur,band);
- return head+`<div class="grid g21" style="margin-bottom:16px">${weekly(A)}<div class="card"><h3 style="margin-bottom:6px">Metas técnicas</h3>${goals(A,band)}</div></div>
+ const nx=nextActivity(A,band);
+ return head+`<div class="card next-act"><div><div class="sm" style="color:var(--accink);font-weight:700">Próxima atividade recomendada</div><h2 style="margin:2px 0 4px">${esc(nx.t)}</h2><p class="sm mut" style="margin:0">${esc(nx.why)}</p></div><a class="btn pri" href="${nx.href}"${nx.tema?` data-tema="${nx.tema}"`:''} data-tsub="${nx.tsub}">${ico('target')}${nx.b}</a></div>
+ <div class="grid g21" style="margin-bottom:16px">${weekly(A)}<div class="card"><h3 style="margin-bottom:6px">Metas técnicas</h3>${goals(A,band)}</div></div>
+ ${trainWeeks()}
  <div class="card"><div class="card-h"><h3>O que estudar agora</h3><span class="sm faint">baseado nos seus dados</span></div>${recommendations(A,band,sk)}</div>`;
 };
 function plano(A,G,mc,cur,band){
@@ -172,7 +269,7 @@ async function storageInfo(){
 }
 LAL.openCfg=function(){
  const d=$('#dlg');const c=S.cfg;const sel=(id,v,opts)=>`<select class="f" id="${id}">${opts.map(([k,n])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${n}</option>`).join('')}</select>`;
- const nU=myGames().length,nA=analysed().length,old=myGames().filter(g=>{const a=S.ana.get(g.key);return a&&LAL.needsAnalysis(a)}).length;
+ const nU=myGames().length,nA=analysed().length,old=myGames().filter(g=>{const a=S.ana.get(g.key);return a&&LAL.needsAnalysis(a,g)}).length;
  d.innerHTML=`<form method="dialog" class="in" id="cfgF"><div class="card-h" style="margin:0"><h2>Configurações</h2><button class="icon-btn" value="x" aria-label="Fechar">✕</button></div>
  <div><label class="lb" for="cU">Usuário</label><div style="display:flex;gap:8px"><input class="f" id="cU" value="${esc(S.user)}" autocapitalize="none" spellcheck="false"><button class="btn" type="button" id="cUb">Trocar</button></div><p class="sm faint" style="margin-top:6px">Cada usuário tem partidas, treino e progresso separados neste aparelho.</p></div>
  <div class="grid g2"><div><label class="lb" for="cM">Buscar partidas de</label>${sel('cM',c.months,[[3,'3 meses'],[6,'6 meses'],[12,'12 meses'],[999,'Todo o histórico']])}</div><div><label class="lb" for="cL">Analisar automaticamente</label>${sel('cL',c.limit,[[50,'50 mais recentes'],[100,'100 mais recentes'],[200,'200 mais recentes'],[9999,'Todas']])}</div></div>
@@ -191,7 +288,7 @@ LAL.openCfg=function(){
  $('#cS').onclick=()=>{d.close();LAL.sync(true)};
  $('#cR').onclick=async()=>{saveCfg();LAL.stopQueue();const ks=myGames().map(g=>g.key);ks.forEach(k=>S.ana.delete(k));LAL.Q.failed.clear();try{await LAL.delMany('ana',ks)}catch(e){LAL.storageErr(e)}d.close();toast('Reanalisando todas as partidas deste usuário.');render();LAL.runQueue()};
  $('#cPb').onclick=async()=>{let t=$('#cP').value;for(const f of $('#cF').files)t+='\n\n'+await f.text();const n=await importPGN(t);d.close();toast(n?`${n} partida(s) importada(s).`:'Nenhuma partida nova deste usuário encontrada no texto.');render();LAL.runQueue()};
- $('#cXu').onclick=async()=>{if(!confirm(`Apagar partidas, análises e treino de @${S.user} neste aparelho?`))return;LAL.stopQueue();const ks=myGames().map(g=>g.key);try{await LAL.delMany('games',ks);await LAL.delMany('ana',ks);await LAL.delMany('kv',['train','tlog','log','months','profile','profAt','stats','lastSync','acad','sess'].map(k=>k+':'+S.user));await kv('user','')}catch(e){LAL.storageErr(e)}location.hash='';location.reload()};
+ $('#cXu').onclick=async()=>{if(!confirm(`Apagar partidas, análises e treino de @${S.user} neste aparelho?`))return;LAL.stopQueue();const ks=myGames().map(g=>g.key);try{await LAL.delMany('games',ks);await LAL.delMany('ana',ks);await LAL.delMany('kv',['train','tlog','log','months','profile','profAt','stats','lastSync','acad','sess','lossrev','cycle'].map(k=>k+':'+S.user));await kv('user','')}catch(e){LAL.storageErr(e)}location.hash='';location.reload()};
  $('#cX').onclick=async()=>{if(!confirm('Apagar todos os dados deste app neste aparelho?'))return;LAL.stopQueue();try{await LAL.clearAll()}catch(e){}location.hash='';location.reload()};
  d.onclose=()=>{if(d.returnValue==='ok'){const ch=saveCfg();if(ch.months)LAL.sync(true);else LAL.runQueue();render()}};
 };
@@ -199,12 +296,19 @@ function saveCfg(){const old={...S.cfg};S.cfg={months:+$('#cM').value,limit:+$('
 async function importPGN(txt){const blocks=txt.replace(/\r/g,'').split(/\n\s*\n(?=\[)/).map(s=>s.trim()).filter(s=>s.startsWith('['));const batch=[];for(const b of blocks){const r=LAL.recFromPGN(b,S.user);if(r&&!S.games.has(r.key)&&LAL.parseGame(b))batch.push([r.key,r])}try{await LAL.putMany('games',batch)}catch(e){LAL.storageErr(e)}batch.forEach(([k,r])=>{S.games.set(k,r);byKey.set(keyOf(k),r)});return batch.length}
 
 /* ================= usuário ================= */
-async function loadUser(K){
+function loadUser(K){
  const u=S.user;const g=k=>K[k+':'+u];
- S.profile=g('profile')||null;S.profAt=g('profAt')||0;S.stats=g('stats')||null;S.months=g('months')||{};S.train=g('train')||{};S.tlog=g('tlog')||[];S.log=g('log')||{};S.acad=g('acad')||{};S.sess=g('sess')||null;S.lastSync=g('lastSync')||0;
+ S.profile=g('profile')||null;S.profAt=g('profAt')||0;S.stats=g('stats')||null;S.months=g('months')||{};S.train=g('train')||{};S.tlog=g('tlog')||[];S.tlog.forEach(e=>{if(!e.k&&e.q!=null)e.k=e.q>=5?'first':e.q>=3?'later':e.q===2?'fail':'shown'});/* histórico da v3.0 não distinguia dica de segunda tentativa */S.log=g('log')||{};S.acad=g('acad')||{};S.sess=g('sess')||null;S.lossrev=g('lossrev')||{};S.cycle=g('cycle')||null;S.lastSync=g('lastSync')||0;
 }
+/* troca de usuário: encerra a sessão anterior (sincronização, análise e treino) antes de carregar o novo perfil */
 LAL.setUser=async function(u){
- if(u!==S.user){LAL.stopQueue();LAL.resetTrainer&&LAL.resetTrainer();S.user=u;await kv('user',u);const K=Object.fromEntries(await LAL.getAll('kv'));await loadUser(K);S.offline=false}
+ if(u!==S.user){
+  LAL.newSession();const gen=S.gen;LAL.resetTrainer&&LAL.resetTrainer();
+  S.user=u;loadUser({});S.offline=false;S.fresh.clear();
+  try{await kv('user',u)}catch(e){}
+  const K=Object.fromEntries(await LAL.getAll('kv'));if(gen!==S.gen)return;
+  loadUser(K);
+ }
  S.route=LAL.parseHash();LAL.shell();render();LAL.sync();LAL.runQueue();
 };
 
