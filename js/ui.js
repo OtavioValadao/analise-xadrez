@@ -267,7 +267,7 @@ function render(){
  const m=$('#main');const V=VIEWS[S.route.v]||VIEWS.painel;
  m.innerHTML=V();const after=AFTER[S.route.v];after&&after();
  /* modo de estudo: no celular, a barra superior sai enquanto há uma mesa de exercício aberta */
- document.body.classList.toggle('study',!!m.querySelector('.mesa'));
+ document.body.classList.toggle('study',!!m.querySelector('.mesa,.vw'));
  {const sb=m.querySelector('.pg-h .seg [aria-selected=true]');if(sb){const sg=sb.parentElement;if(sg.scrollWidth>sg.clientWidth)sg.scrollLeft=sb.offsetLeft-(sg.clientWidth-sb.offsetWidth)/2}}
  setStatus(S.sync.state,S.sync.text||'Pronto',S.sync.p);updBadges();updMe();
 }
@@ -399,23 +399,26 @@ VIEWS.partida=function(){
  const P=parseGame(g.pgn);if(!P)return '<div class="empty"><h3>Não foi possível ler esta partida</h3><p>O PGN recebido não pôde ser interpretado.</p></div>';
  const a=S.ana.get(g.key);const ok=a&&a.sum;
  if(S.view&&S.view.key!==g.key&&S.view.eng){S.view.eng.kill();S.view.eng=null}
- if(S.view)S.view.ex=null;
+ if(S.view){S.view.ex=null;S.view.bl=null}
  if(!S.view||S.view.key!==g.key)S.view={key:g.key,ply:S.route.ply!=null?S.route.ply+1:(ok?0:P.plies.length),flip:g.me==='b',best:true};
  if(S.route.ply!=null&&S.view.routePly!==S.route.ply){S.view.ply=S.route.ply+1;S.view.routePly=S.route.ply}
  S.view.hadAna=!!ok;
  const top=g.me==='w'?{n:g.opp,e:g.oelo,c:'b'}:{n:g.opp,e:g.oelo,c:'w'},bot={n:S.profile?.username||S.user,e:g.elo,c:g.me};
  if(S.view.flip!==(g.me==='b')){/* tabuleiro girado: inverte barras */}
- const crit=ok?a.sum.errs:[];const wide=innerWidth>1100;
+ const crit=ok?a.sum.errs:[];const wide=innerWidth>1100;const V0mode=()=>S.view.bl?'line':'free';
  const accTxt=ok?`<span class="tag b" title="Estimada pelo Stockfish">Precisão estimada ${fmt(a.sum.acc,1)}%</span>${g.offAcc!=null?` <span class="tag n" title="Informada pela API">oficial ${fmt(g.offAcc,1)}%</span>`:''}`:g.offAcc!=null?`<span class="tag n">Precisão oficial ${fmt(g.offAcc,1)}%</span>`:'';
  const pbar=p=>`<div class="pl"><span><span class="side-dot ${p.c}"></span><b>${esc(p.n)}</b> <span class="mut num">${p.e??''}</span></span><span class="num mut clk" data-clk="${p.c}"></span></div>`;
- return `<div class="pg-h vh"><div><a href="#partidas" class="sm" style="display:inline-flex;align-items:center;gap:4px;min-height:32px">${ico('back','',14)}Partidas</a><h1 style="margin-top:2px"><span class="${g.res}">${RES[g.res]}</span> contra ${esc(g.opp)}</h1><p>${esc(g.opening)} · ${CLN[g.cls]} ${esc(fmtTC(g.tc))} · ${fdate(g.ts)} ${ftime(g.ts)}${HOW[g.how]?' · '+HOW[g.how]:''}</p><div style="display:flex;gap:6px;flex-wrap:wrap">${accTxt}</div></div>${g.url?`<a class="btn" href="${esc(g.url)}" target="_blank" rel="noopener">${ico('ext')}Abrir no site</a>`:''}</div>
+ const hasG=ok&&LAL.guidedCount&&LAL.guidedCount(g);const mode=V0mode();
+ const meta=`${CLN[g.cls]} ${fmtTC(g.tc)} · ${fdate(g.ts)}${ok?` · precisão ${fmt(a.sum.acc,1)}%`:''}`;
+ return `<header class="vhd"><a href="#partidas" class="icon-btn vhd-b" aria-label="Voltar para Partidas">${ico('back','',18)}</a><div class="vhd-t"><h1><span class="${g.res}">${RES[g.res]}</span> contra ${esc(g.opp)}</h1><p title="${esc(g.opening)} · ${CLN[g.cls]} ${esc(fmtTC(g.tc))} · ${fdate(g.ts)} ${ftime(g.ts)}${HOW[g.how]?' · '+HOW[g.how]:''}">${esc(meta)} · ${esc(g.opening)}</p></div>${g.url?`<a class="icon-btn" href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="Abrir no site de origem" title="Abrir no site de origem">${ico('ext')}</a>`:''}</header>
+ <div class="seg vmodes" role="tablist" aria-label="Modo de estudo">${hasG?`<button role="tab" data-vmode="guided" aria-selected="false" title="Revisão guiada: você responde nos momentos decisivos">Revisão guiada</button>`:''}<button role="tab" data-vmode="free" aria-selected="${mode==='free'}">Análise livre</button><button role="tab" data-vmode="line" aria-selected="${mode==='line'}" ${ok?'':'disabled'}>Melhor linha</button></div>
  <div class="vw"><div>
   <div class="players" style="margin-bottom:6px">${pbar(S.view.flip?bot:top)}</div>
   <div class="bwrap bstage"><div class="evbar" id="evb" aria-hidden="true"><i></i></div><div id="bd"></div></div>
-  <div class="exbar" id="exbar" hidden><span>Explorando · <span id="exinfo"></span></span><button class="btn sm" data-nv="exit">Voltar à partida</button></div>
+  <div class="exbar" id="exbar" hidden><span id="exinfo"></span><button class="btn sm" data-nv="exit">Voltar à partida</button></div>
   <div class="players" style="margin-top:6px">${pbar(S.view.flip?top:bot)}</div>
   <div class="navbar" role="group" aria-label="Navegar pelos lances"><button data-nv="first" aria-label="Início">${ico('first')}</button><button class="main" data-nv="prev" aria-label="Lance anterior">${ico('prev')}</button><button class="main" data-nv="next" aria-label="Próximo lance">${ico('next')}</button><button data-nv="last" aria-label="Fim">${ico('last')}</button></div>
-  <div class="tools"><button class="icon-btn" data-nv="explore" aria-label="Explorar variantes: mover peças livremente" aria-pressed="false" title="Explorar variantes">${ico('target')}</button><button class="icon-btn" data-nv="flip" aria-label="Girar tabuleiro">${ico('flip')}</button><button class="icon-btn" data-nv="best" aria-label="Mostrar melhor lance" aria-pressed="${S.view.best}">${ico('bulb')}</button>${crit.length?`<button class="icon-btn" data-nv="crit" aria-label="Próximo momento crítico">!</button>`:''}${g.url?`<a class="icon-btn vh-ext" href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="Abrir no site de origem">${ico('ext')}</a>`:''}<span class="evv num" id="evv" title="Avaliação do motor (brancas)"></span></div>
+  <div class="tools"><button class="icon-btn" data-nv="explore" aria-label="Explorar variantes: mover peças livremente" aria-pressed="false" title="Explorar variantes">${ico('target')}</button><button class="icon-btn" data-nv="flip" aria-label="Girar tabuleiro">${ico('flip')}</button><button class="icon-btn" data-nv="best" aria-label="Mostrar melhor lance" aria-pressed="${S.view.best}">${ico('bulb')}</button>${crit.length?`<button class="icon-btn" data-nv="crit" aria-label="Próximo momento crítico">!</button>`:''}<span class="evv num" id="evv" title="Avaliação do motor (brancas)"></span></div>
   </div>
  <div class="grid vside" style="gap:14px;align-content:start">
   <div class="mvbox"><div class="note" id="mvnote" aria-live="polite"></div><button class="lnk sm" id="mvmore" hidden aria-expanded="false">Ver explicação completa</button></div>
@@ -441,18 +444,38 @@ AFTER.partida=()=>{
  const exFen=()=>{const X=V.ex;return X.i?X.line[X.i-1].fen:X.fen0};
  const drawEx=()=>{const X=V.ex;const f=exFen();const lm=X.i?X.line[X.i-1].u:null;
   B.set({fen:f,flip:V.flip,last:lm?[lm.slice(0,2),lm.slice(2,4)]:[],arrows:[],interactive:true,color:'both'});
-  $('#exbar').hidden=false;$('#exinfo').textContent=X.line.length?X.line.map((m,j)=>j<X.i?m.san:'('+m.san+')').join(' '):'mova qualquer peça';
+  $('#exbar').hidden=false;$('#exinfo').textContent='Explorando · '+(X.line.length?X.line.map((m,j)=>j<X.i?m.san:'('+m.san+')').join(' '):'mova qualquer peça');
   $('#mvnote').innerHTML='<span class="mut">Avaliando a posição…</span>';clearTimeout(V.exT);V.exT=setTimeout(()=>exEval(f),120)};
  const exEval=async f=>{try{V.eng=V.eng||new LAL.Engine();await V.eng.ready;const ch=new Chess(f);const e=ch.in_checkmate()?{end:'mate'}:(ch.in_draw()||ch.in_stalemate())?{cp:0}:await LAL.evalPos(V.eng,f,12);if(!V.ex||exFen()!==f)return;
    const tw=f.split(' ')[1]==='w';const sg=tw?1:-1;const cp=e.end==='mate'?(tw?-1e4:1e4):e.mate!=null?(e.mate*sg>0?1e4:-1e4):(e.cp||0)*sg;
    $('#evb').style.setProperty('--w',LAL.wp(cp)+'%');$('#evb').style.visibility='';const vt=e.end==='mate'?'#':e.mate!=null?(e.mate*sg>0?'M':'−M')+Math.abs(e.mate):(cp>0?'+':cp<0?'−':'')+fmt(Math.abs(cp)/100,1);$('#evv').textContent=vt;
    $('#mvnote').innerHTML=LAL.posText?LAL.posText(f,e,g.me):`Avaliação do motor: ${vt}`}catch(err){if(V.ex)$('#mvnote').innerHTML='<span class="mut">Não foi possível avaliar esta posição agora.</span>'}};
+ /* modo melhor linha: a sequência sugerida pelo motor a partir da posição atual, lance a lance */
+ const curFen=()=>V.ply===0?P.plies[0]?.fen||new Chess().fen():(P.plies[V.ply]?P.plies[V.ply].fen:P.final);
+ const drawBl=()=>{const L=V.bl;const st=L.line[L.i-1];const f=st?st.fen:L.fen0;
+  B.set({fen:f,flip:V.flip,last:st?[st.u.slice(0,2),st.u.slice(2,4)]:[],arrows:L.i<L.line.length?[[L.line[L.i].u,'g']]:[],interactive:false,badges:[]});
+  $('#exbar').hidden=false;$('#exinfo').textContent=L.line.length?`Melhor linha · ${L.i} de ${L.line.length}`:'Melhor linha · calculando…';
+  if(L.err){$('#mvnote').innerHTML='<p class="mut" style="margin:0">Não foi possível calcular a melhor linha agora. Tente de novo em instantes.</p>';return}
+  if(!L.line.length){$('#mvnote').innerHTML='<p class="mut" style="margin:0">Calculando a melhor linha a partir desta posição…</p>';return}
+  const txt=st?LAL.plyText(L.line[L.i-1].pre,st.u,L.line[L.i-1].pre.split(' ')[1]===g.me):'';
+  $('#mvnote').innerHTML=LAL.bubble({mood:'explica',title:L.i?`Melhor linha · lance ${L.i} de ${L.line.length}`:'Melhor linha',text:L.i?txt:`A partir desta posição, o motor sugere ${L.line.length} lance${L.line.length>1?'s':''}. A seta mostra o próximo; avance com os botões.`});clampNote()};
+ const startBl=async()=>{const f0=curFen();V.ex=null;V.bl={fen0:f0,line:[],i:0};setMode();drawBl();
+  try{V.eng=V.eng||new LAL.Engine();await V.eng.ready;const e=await LAL.evalPos(V.eng,f0,12);if(!V.bl||V.bl.fen0!==f0)return;
+   const ch=new Chess(f0);const line=[];for(const u of (e.pv||[]).slice(0,8)){const pre=ch.fen();const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(!m)break;line.push({u,san:m.san,fen:ch.fen(),pre})}
+   V.bl.line=line;drawBl()}catch(err){if(V.bl){V.bl.err=true;drawBl()}}};
+ const navBl=t=>{const L=V.bl;if(t==='prev')L.i=Math.max(0,L.i-1);else if(t==='next')L.i=Math.min(L.line.length,L.i+1);else if(t==='first')L.i=0;else if(t==='last')L.i=L.line.length;else return false;drawBl();return true};
+ const setMode=()=>document.querySelectorAll('[data-vmode]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.vmode===(V.bl?'line':'free'))));
+ $('#main').querySelectorAll('[data-vmode]').forEach(b=>b.addEventListener('click',()=>{const m=b.dataset.vmode;
+  if(m==='guided'){const G=byKey.get(S.route.key);if(G&&LAL.startGuided&&LAL.startGuided(G))go('treino');return}
+  if(m==='line'){if(!V.bl)startBl();return}
+  if(V.bl){V.bl=null;setMode();draw()}}));
  const navEx=t=>{const X=V.ex;if(t==='prev')X.i=Math.max(0,X.i-1);else if(t==='next')X.i=Math.min(X.line.length,X.i+1);else if(t==='first')X.i=0;else if(t==='last')X.i=X.line.length;else return false;drawEx();return true};
  const draw=()=>{
   const k=V.ply;const fen=k===0?P.plies[0]?.fen||new Chess().fen():(P.plies[k]?P.plies[k].fen:P.final);const lp=P.plies[k-1];
   const arrows=[];if(V.best&&a&&a.best[k])arrows.push([a.best[k],'b']);
   if(V.ex){drawEx();return}
-  B.set({fen,flip:V.flip,last:lp?[lp.u.slice(0,2),lp.u.slice(2,4)]:[],arrows,interactive:false});B.root.setAttribute('aria-label',lp?'Posição após '+label(lp):'Posição inicial');$('#exbar').hidden=true;
+  if(V.bl){drawBl();return}
+  B.set({fen,flip:V.flip,last:lp?[lp.u.slice(0,2),lp.u.slice(2,4)]:[],arrows,interactive:false,badges:[]});B.root.setAttribute('aria-label',lp?'Posição após '+label(lp):'Posição inicial');$('#exbar').hidden=true;
   const eb=$('#evb');if(a){eb.style.setProperty('--w',wpW(a.ev[k])+'%');eb.classList.toggle('fl',V.flip);eb.style.visibility='';const e0=dec(a.ev[k]);$('#evv').textContent=e0.end==='mate'?'#':e0.mate!=null?(e0.mate>0?'M':'−M')+Math.abs(e0.mate):(e0.cp>0?'+':e0.cp<0?'−':'')+fmt(Math.abs(e0.cp)/100,1)}else{eb.style.visibility='hidden';$('#evv').textContent=''}
   const last={w:null,b:null};for(let i=0;i<k;i++){const p=P.plies[i];if(p.clk!=null)last[p.c]=p.clk}
   document.querySelectorAll('[data-clk]').forEach(el=>{const c=el.dataset.clk;el.textContent=clk(last[c]??P.tc.base)});
@@ -482,11 +505,11 @@ AFTER.partida=()=>{
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${s}</svg>`};
  const ro=new ResizeObserver(drawEvg);const eg=$('#evg');if(eg){ro.observe(eg);ROs.push(ro);eg.addEventListener('click',e=>{const r=eg.getBoundingClientRect();V.ply=Math.round((e.clientX-r.left)/r.width*(a.ev.length-1));draw()})}
  const max=P.plies.length;const critI=a?a.sum.errs.map(o=>o.i+1).sort((x,y)=>x-y):[];
- const nav=t=>{if(V.ex&&navEx(t))return;if(t==='explore'){if(V.ex)t='exit';else{const f=V.ply===0?P.plies[0]?.fen||new Chess().fen():(P.plies[V.ply]?P.plies[V.ply].fen:P.final);V.ex={fen0:f,line:[],i:0};$('[data-nv=explore]').setAttribute('aria-pressed','true');drawEx();return}}
+ const nav=t=>{if(V.bl&&navBl(t))return;if(V.bl&&t!=='best'&&t!=='flip'){V.bl=null;setMode();if(t==='exit'){draw();return}}if(V.ex&&navEx(t))return;if(t==='explore'){if(V.ex)t='exit';else{const f=V.ply===0?P.plies[0]?.fen||new Chess().fen():(P.plies[V.ply]?P.plies[V.ply].fen:P.final);V.ex={fen0:f,line:[],i:0};$('[data-nv=explore]').setAttribute('aria-pressed','true');drawEx();return}}
   if(t==='exit'){V.ex=null;$('[data-nv=explore]').setAttribute('aria-pressed','false');draw();return}
   if(t==='first')V.ply=0;else if(t==='prev')V.ply=Math.max(0,V.ply-1);else if(t==='next')V.ply=Math.min(max,V.ply+1);else if(t==='last')V.ply=max;else if(t==='flip'){V.flip=!V.flip;if(V.eng){V.eng.kill();V.eng=null}V.ex=null;render();return}else if(t==='best'){V.best=!V.best;$('[data-nv=best]').setAttribute('aria-pressed',V.best)}else if(t==='crit'){const n=critI.find(i=>i>V.ply)??critI[0];if(n!=null)V.ply=n-1}draw()};
  $('#main').querySelectorAll('[data-nv]').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.nv)));
- $('#main').querySelectorAll('[data-ply]').forEach(b=>b.addEventListener('click',()=>{V.ply=+b.dataset.ply+1;draw();if(innerWidth<1100)$('#bd').scrollIntoView({block:'center',behavior:'smooth'})}));
+ $('#main').querySelectorAll('[data-ply]').forEach(b=>b.addEventListener('click',()=>{V.ply=+b.dataset.ply+1;if(V.bl){V.bl=null;setMode()}draw();if(innerWidth<1100)$('#bd').scrollIntoView({block:'center',behavior:'smooth'})}));
  if(matchMedia('(max-height:520px) and (orientation:landscape)').matches&&S.route.ply==null)setTimeout(()=>$('.vw')?.scrollIntoView({block:'start'}),50);
  V.nav=nav;
  draw();

@@ -37,9 +37,18 @@ em `results/shots/` e o relatório do axe-core em `results/axe.json`. As suítes
 |---|---|
 | `board.js` | lance por clique; a peça desliza (mesmo elemento); destinos; captura com saída discreta e sem duplicadas; roque curto e longo (rei e torre no mesmo quadro); en passant; promoção com seletor no tabuleiro, cancelamento e subpromoção; arrastar e soltar (e soltar na origem); toque (tela sensível emulada); desfazer/refazer; 60 posições em sequência rápida; navegação ida e volta; duração da animação e quadros sem travar; movimento reduzido; opção sem animação; teclado e anúncio para leitor de tela; tempo de atualização com CPU 4x mais lenta; memória |
 | `sync.js` | troca de usuário durante sincronização, análise e treino; precisão oficial sem reanálise; duplicadas; PGN alterado; API fora do ar; 429 curto, 429 longo (para tudo e respeita o prazo inteiro), 429 sem `Retry-After`; 503 persistente; 503 no perfil e 429 nas estatísticas; dados locais preservados |
-| `training.js` | sessão montada pelo diagnóstico e motivo de cada exercício; pergunta de observação; acerto de primeira, com dica e na segunda tentativa; explicação sem notação; consequências; explorar com desfazer/refazer; falha do motor; sessão retomada após recarregar; domínio; promoção digitada; dificuldade adaptativa; troca de área por melhora comprovada (e não sem ela); painel de progresso; review guiado com exercícios parecidos; mensagens do treinador desligadas |
-| `ui.js` | 320, 360, 390, 430, 768 px, desktop e paisagem, claro e escuro, sem rolagem lateral; barra inferior não cobre o tabuleiro; tabuleiro e navegação visíveis sem rolar no celular; explicação recolhível; áreas seguras; teclado virtual (aproximado); axe-core WCAG A/AA; rótulos para leitor de tela; navegação por teclado; movimento reduzido; resposta ao toque com CPU 4x mais lenta |
+| `training.js` | sessão montada pelo diagnóstico e motivo de cada exercício; pergunta de observação; acerto de primeira, com dica e na segunda tentativa; explicação sem notação; consequências; explorar com desfazer/refazer; falha do motor; sessão retomada após recarregar; domínio; promoção digitada; dificuldade adaptativa; troca de área por melhora comprovada (e não sem ela); painel de progresso; review guiado com exercícios parecidos; mensagens do treinador desligadas; mesa de aprendizado: etapa marcada, objetivo, ✓/✕ no tabuleiro, ajuda em sequência (Pista → Outra pista → Ver solução), “Digitar o lance” no menu |
+| `ui.js` | 320, 360, 390, 430, 768 px, desktop e paisagem, claro e escuro, sem rolagem lateral; barra inferior não cobre o tabuleiro; tabuleiro e navegação visíveis sem rolar no celular; mesa com casas quadradas, tabuleiro inteiro e controles alcançáveis sem rolar em 320 a 430 px e deitado; modos Melhor linha e Análise livre do visualizador; cabeçalho compacto; explicação recolhível; áreas seguras; teclado virtual (aproximado); axe-core WCAG A/AA; rótulos para leitor de tela; navegação por teclado; movimento reduzido; resposta ao toque com CPU 4x mais lenta |
 | `upgrade.js` | instala a v3.1.0, usa o app, troca para a versão atual na mesma origem e confere que partidas, análises, treino, ciclo e configurações continuam lá, sem reanálise |
+
+## Tipos de teste e o que foi feito
+
+| Tipo | Situação |
+|---|---|
+| Automatizados (estas suítes) | executados a cada versão; resultado em `results/` |
+| Navegador | Chromium headless com tamanhos, toque, tema e CPU **emulados** |
+| API real de partidas | **não executado**: o ambiente de teste não acessa a API; respostas simuladas em `lib/mock*.js` |
+| Aparelhos físicos (celular, tablet, Safari, Firefox, leitor de tela) | **não executado** |
 
 ## Limites (o que estes testes não provam)
 
