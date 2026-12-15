@@ -177,6 +177,7 @@ class Board{
    if(e.target.closest('[data-promo-x]')){e.preventDefault();this.endPromo(null);return}
    if(this.promo){this.endPromo(null);return}
    const sq=this.sqAt(e.clientX,e.clientY);if(!sq)return;this.cursor=sq;
+   if(this.st.pick){e.preventDefault();this.o.onPick&&this.o.onPick(sq);return}
    if(this.sel&&sq!==this.sel&&this.tryTo(sq,false)){e.preventDefault();return}
    if(this.movable(sq)){e.preventDefault();const was=this.sel===sq;this.select(sq);const c=this.pcs.get(sq);
     this.drag={sq,x:e.clientX,y:e.clientY,el:c&&c.el,was,on:false,id:e.pointerId};try{R.setPointerCapture(e.pointerId)}catch(_){}}
@@ -200,7 +201,7 @@ class Board{
    const k=e.key;const c=this.cursor||(this.fen&&this.fen.split(' ')[1]==='b'?'e7':'e2');
    const dv={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[k];
    if(dv){e.preventDefault();e.stopPropagation();const s=this.flip?-1:1;const f=Math.min(7,Math.max(0,FILES.indexOf(c[0])+dv[0]*s)),r=Math.min(8,Math.max(1,+c[1]+dv[1]*s));this.cursor=FILES[f]+r;const p=parseBoard(this.fen).get(this.cursor);this.say(`${this.cursor}${p?': '+PNAME[p[1]]+(p[0]==='w'?' branco':' preto'):': vazia'}`);this.decor();return}
-   if(k==='Enter'||k===' '){e.preventDefault();e.stopPropagation();const sq=c;this.cursor=sq;if(this.sel&&sq!==this.sel&&this.tryTo(sq,false))return;if(this.movable(sq)){this.select(this.sel===sq?null:sq);this.say(this.sel?`${PNAME[parseBoard(this.fen).get(sq)[1]]} em ${sq} selecionado. ${this.dests.length} lance${this.dests.length===1?'':'s'} possíve${this.dests.length===1?'l':'is'}.`:'Seleção cancelada')}else this.select(null);return}
+   if(k==='Enter'||k===' '){e.preventDefault();e.stopPropagation();const sq=c;this.cursor=sq;if(this.st.pick){this.o.onPick&&this.o.onPick(sq);return}if(this.sel&&sq!==this.sel&&this.tryTo(sq,false))return;if(this.movable(sq)){this.select(this.sel===sq?null:sq);this.say(this.sel?`${PNAME[parseBoard(this.fen).get(sq)[1]]} em ${sq} selecionado. ${this.dests.length} lance${this.dests.length===1?'':'s'} possíve${this.dests.length===1?'l':'is'}.`:'Seleção cancelada')}else this.select(null);return}
    if(k==='Escape'&&this.sel){this.select(null)}
   });
   R.addEventListener('focus',()=>{if(!this.cursor)this.cursor=this.fen&&this.fen.split(' ')[1]==='b'?'e7':'e2';this.decor()});R.addEventListener('blur',()=>this.decor());

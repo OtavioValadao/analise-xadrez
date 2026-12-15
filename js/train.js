@@ -32,7 +32,7 @@ const KLABEL={first:'de primeira',hint:'com dica',second:'na segunda tentativa',
 function quality(k,hints,ms){if(k==='first')return ms>12e4?4:5;if(k==='hint')return hints>=2?3:4;if(k==='second')return 3;if(k==='fail')return 1;return 0}
 function grade(p,k,info={}){
  const now=Date.now();const ms=info.ms??null,hints=info.hints||0,tries=info.tries||0;
- const entry={t:now,id:p.id,g:p.g.key,tags:p.o.tags,ph:p.o.ph,mate:!!p.o.n,k,ms,h:hints,tr:tries,src:TR.src};
+ const entry={t:now,id:p.id,g:p.g.key,tags:p.o.tags,ph:p.o.ph,mate:!!p.o.n,k,ms,h:hints,tr:tries,src:TR.src,qa:TR.qOk,timed:!!TR.deadline,mo:LAL.motifs?LAL.motifs(p.o.fen,p.o.bu):[]};
  if(k==='engine'){/* o motor não conferiu: guarda a tentativa, não mexe no domínio nem na repetição espaçada e deixa avançar */
   entry.q=null;S.tlog.push(entry);kvU('tlog',S.tlog);
   if(TR.src==='sessao'&&S.sess&&S.sess.ids.includes(p.id)&&!S.sess.res[p.id]){S.sess.res[p.id]={q:null,ok:null,k};kvU('sess',S.sess)}
@@ -115,11 +115,15 @@ function sessionInfo(){
 function dueCount(){const s=ensureSession();return s?s.ids.filter(id=>!s.res[id]).length:0}
 Object.assign(LAL,{sessionInfo,dueCount});
 
-/* ================= estado do treinador ================= */
-const TR={p:null,src:null,sel:null,hints:0,tries:0,done:false,res:null,checking:false,eng:null,promo:null,fb:null,set:null,t0:0,wrongU:null,engFail:false,base:null,flash:null};
-function resetTrainer(){Object.assign(TR,{p:null,sel:null,hints:0,tries:0,done:false,res:null,checking:false,promo:null,fb:null,wrongU:null,engFail:false,base:null,flash:null})}
+/* ================= estado do treinador =================
+   Etapas de cada exercício: pergunta sobre a posição (opcional) → lance → avaliação →
+   explicação com a consequência no tabuleiro → comparação com a melhor ideia. */
+const TR={p:null,src:null,hints:0,tries:0,done:false,res:null,checking:false,eng:null,fb:null,set:null,t0:0,wrongU:null,engFail:false,base:null,stage:'move',q:null,qTry:0,qOk:null,qMsg:null,ex:null,cv:null,B:null,timer:null,deadline:0,showing:false};
+function resetTrainer(){clearInterval(TR.timer);clearTimeout(TR.backT);clearTimeout(TR.cvT);Object.assign(TR,{p:null,hints:0,tries:0,done:false,res:null,checking:false,fb:null,wrongU:null,engFail:false,base:null,stage:'move',q:null,qTry:0,qOk:null,qMsg:null,ex:null,cv:null,timer:null,deadline:0,showing:false})}
 LAL.resetTrainer=resetTrainer;LAL.trainerIdle=()=>S.ui.tsub==='revisao'||(S.ui.tsub==='derrotas'&&!TR.set)||(S.ui.tsub==='finais'?!AC.L:!TR.p);
-function load(p,src){resetTrainer();TR.p=p;TR.src=src;TR.t0=Date.now()}
+const timeLimit=p=>p.o.n?Math.min(90,25+15*p.o.n):45;
+function load(p,src){resetTrainer();TR.p=p;TR.src=src;TR.t0=Date.now();TR.q=question(p);TR.stage=TR.q?'ask':'move';if(!TR.q)startMoveStage()}
+function startMoveStage(){TR.stage='move';TR.t0=Date.now();if(S.ui.timed&&TR.src!=='derrota')TR.deadline=Date.now()+timeLimit(TR.p)*1000}
 function pickFree(){
  const now=Date.now(),tw=themeWeights();const hard=S.ui.tema==='dificeis';
  const L=puzzles().filter(p=>temaOk(p,S.ui.tema)).filter(p=>{const s=S.train[p.id];return hard?!(s&&now-s.last<10*6e4):!s||s.due<=now});
@@ -128,28 +132,28 @@ function startSet(kind,g,ids,title){TR.set={kind,key:g.key,opp:g.opp,ids,res:{},
 function startGameSession(g){startSet('jogo',g,gamePuzzles(g).map(p=>p.id),'Desta partida')}
 LAL.startGameSession=startGameSession;
 
-/* ================= dicas progressivas ================= */
-function hintText(o,level){
- const ch=new Chess(o.fen);const pc=ch.get(o.bu.slice(0,2));const nm=pc?PIECE[pc.type]:'peça';const fem=pc&&(pc.type==='q'||pc.type==='r');
- if(level===1){if(o.n)return o.n===1?'Existe mate em 1 lance.':`Existe mate em ${o.n}. Comece pelos xeques.`;if(/#/.test(o.best))return 'Existe mate em 1 lance.';if(/x/.test(o.best)&&/\+/.test(o.best))return 'O melhor lance é uma captura com xeque.';if(/x/.test(o.best))return 'O melhor lance é uma captura. Procure peças mal defendidas.';if(/\+/.test(o.best))return 'O melhor lance dá xeque.';const t=o.tags[0];return t?TAGS[t].h:'Antes de decidir, veja as ameaças do adversário e as peças menos ativas.'}
- if(level===2)return `Use ${fem?'a sua':'o seu'} ${nm} (casa ${o.bu.slice(0,2)}).`;
- return `${fem?'A':'O'} ${nm} vai de ${o.bu.slice(0,2)} para ${o.bu.slice(2,4)}${o.bu[4]?`, promovendo a ${PIECE[o.bu[4]]}`:''}.`;
+/* ================= pergunta sobre a posição (tocando no tabuleiro) ================= */
+const pcAt=(fen,sq)=>{const G=LAL.grid(fen);const r=8-+sq[1],f='abcdefgh'.indexOf(sq[0]);return G[r]&&G[r][f]};
+const nmA=t=>({q:'a dama',r:'a torre'}[t]||'o '+LAL.NM[t]);
+function question(p){
+ const o=p.o;if(S.train[p.id]&&!difficult(p))return null;/* revisões vão direto ao lance */
+ const me=o.fen.split(' ')[1],op=me==='w'?'b':'w';const F=LAL.features(o.fen,o.bu);if(!F)return null;
+ const G=LAL.grid(o.fen);const T=LAL.threats(o.fen);
+ if(T.mate)return{t:'Qual é a principal ameaça do adversário? Toque na peça dele que poderia dar xeque-mate.',ans:[T.mate.from],why:`${nmA(T.mate.t)[0].toUpperCase()+nmA(T.mate.t).slice(1)} adversári${/^a /.test(nmA(T.mate.t))?'a':'o'} ameaça xeque-mate. Antes de qualquer plano, é preciso resolver isso.`};
+ const own=LAL.hanging(G,me);if(own.length&&F.saves)return{t:'Uma das suas peças está em perigo. Toque nela.',ans:own.map(h=>h.sq),why:`${nmA(own[0].t)[0].toUpperCase()+nmA(own[0].t).slice(1)} está ${own[0].free?'sem defesa':'atacad'+(/^a /.test(nmA(own[0].t))?'a':'o')+' por uma peça de menor valor'}.`};
+ const opp=LAL.hanging(G,op);if(opp.length&&F.cap&&F.freeCap)return{t:'Existe uma peça adversária sem proteção suficiente. Qual é?',ans:opp.map(h=>h.sq),why:`${nmA(opp[0].t)[0].toUpperCase()+nmA(opp[0].t).slice(1)} adversári${/^a /.test(nmA(opp[0].t))?'a':'o'} pode ser capturad${/^a /.test(nmA(opp[0].t))?'a':'o'} sem perda.`};
+ if(F.fork)return{t:'Existe uma tática aqui: duas peças adversárias podem ser atacadas ao mesmo tempo. Toque em uma delas.',ans:F.targets.map(x=>x.sq),why:`Um único lance ataca ${F.targets.slice(0,2).map(x=>x.t==='k'?'o rei':nmA(x.t)).join(' e ')}.`};
+ if(F.pin)return{t:'Uma peça adversária pode ficar presa (cravada). Qual?',ans:[F.pin.sq],why:`${nmA(F.pin.t)[0].toUpperCase()+nmA(F.pin.t).slice(1)} está na mesma linha de ${F.pin.behind==='k'?'o rei':nmA(F.pin.behind)}.`};
+ if(o.n)return{t:`Existe mate forçado em ${o.n}. Com qual peça você começaria? Toque nela.`,ans:[o.bu.slice(0,2)],why:`O primeiro lance é com ${nmA(F.t)}.`};
+ if(F.develop||F.castle)return{t:'Qual peça deveria entrar no jogo agora? Toque nela.',ans:[o.bu.slice(0,2)],why:F.castle?'O rei: está na hora do roque.':`${nmA(F.t)[0].toUpperCase()+nmA(F.t).slice(1)} ainda está na posição inicial.`};
+ return null;
 }
-
-/* ================= tabuleiro interativo (treino e finais) ================= */
-function clickSquare(st,sq,onMove){
- const ch=new Chess(st.fen);const pcs=ch.get(sq);
- if(st.sel&&st.sel!==sq){const mv=ch.moves({square:st.sel,verbose:true}).filter(m=>m.to===sq);
-  if(mv.length){if(mv.some(m=>m.promotion)){st.promo={from:st.sel,to:sq,color:ch.turn()};st.sel=null;return 'promo'}const u=st.sel+sq;st.sel=null;onMove(u);return 'move'}}
- st.sel=pcs&&pcs.color===ch.turn()?(st.sel===sq?null:sq):null;return 'sel';
-}
-/* lance digitado: aceita notação inglesa (Nf3), portuguesa (Cf3) ou coordenadas (g1f3) */
-function parseTyped(fen,txt){
- const t=txt.trim().replace(/\s+/g,'').replace(/[!?]+$/,'');if(!t)return null;const ch=new Chess(fen);
- if(/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(t)){const m=ch.move({from:t.slice(0,2).toLowerCase(),to:t.slice(2,4).toLowerCase(),promotion:(t[4]||'').toLowerCase()||undefined});return m?m.from+m.to+(m.promotion||''):null}
- let m=ch.move(t,{sloppy:true});
- if(!m){const pt=t.replace(/^R/,'K').replace(/^D/,'Q').replace(/^T/,'R').replace(/^C/,'N').replace(/=([DTBC])$/,(_,p)=>'='+({D:'Q',T:'R',B:'B',C:'N'}[p]));m=ch.move(pt,{sloppy:true})}
- return m?m.from+m.to+(m.promotion||''):null;
+function answerQ(sq){
+ const q=TR.q;if(!q||TR.stage!=='ask'||TR.qOk!=null)return;const ok=q.ans.includes(sq);TR.qTry++;
+ if(ok){TR.qOk=TR.qTry===1;TR.qMsg={mood:'comemora',t:`Isso! ${q.why}`}}
+ else if(TR.qTry===1){const pc=pcAt(TR.p.o.fen,sq);TR.qMsg={mood:'pensa',t:`${pc?'Não é '+nmA(pc.t)+'.':'Essa casa está vazia.'} Olhe de novo. ${q.t}`}}
+ else{TR.qOk=false;TR.qMsg={mood:'explica',t:`A resposta está destacada no tabuleiro. ${q.why}`}}
+ drawTrainer();
 }
 
 /* ================= conferência do lance (critérios objetivos) =================
@@ -164,88 +168,154 @@ async function engineFor(){TR.eng=TR.eng||new Engine();try{await TR.eng.ready}ca
 function userView(e,fen){const sg=fen.split(' ')[1]==='w'?1:-1;return{cp:e.cp==null?null:e.cp*sg,mate:e.mate==null?null:e.mate*sg,end:e.end}}
 async function evalAfter(fen,u){const ch=new Chess(fen);ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});const eng=await engineFor();const e=await evalPos(eng,ch.fen(),DEPTH_CHECK);return{e:userView(e,fen),pv:e.pv,fen:ch.fen()}}
 const wpU=v=>v.end==='mate'?(v.cp>0?100:0):wp(cpOf(v));
+/* consequência do lance em linguagem humana, a partir da melhor resposta do adversário */
+function consequence(fenAfter,pv){
+ if(!pv||!pv.length)return 'Esse lance não aproveita a oportunidade da posição.';
+ const L=playLine(fenAfter,pv);const r1=LAL.features(fenAfter,pv[0]);
+ if(L.mate)return 'Depois desse lance, o adversário consegue dar xeque-mate.';
+ if(L.gain>=1&&r1&&r1.cap)return `Depois desse lance, o adversário captura ${nmA(r1.cap).replace(/^(o|a) /,(m)=>m+(m==='a '?'sua ':'seu '))} e fica com ${matName(L.gain)} a mais.`;
+ if(L.gain>=1)return `Depois desse lance, o adversário encontra uma resposta que ganha ${matName(L.gain)}.`;
+ if(r1&&r1.fork)return 'Depois desse lance, o adversário ataca duas peças ao mesmo tempo.';
+ return 'Esse lance não perde material de imediato, mas deixa passar a melhor oportunidade da posição.';
+}
 async function tryMove(u){
- const p=TR.p,o=p.o;const ch=new Chess(o.fen);const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(!m)return;
- const uu=m.from+m.to+(m.promotion||'');TR.sel=null;TR.promo=null;
- const ms=Date.now()-TR.t0;
- const finish=(ok,extra)=>{TR.done=true;TR.flash=ok?'ok':'no';const k=ok?(TR.tries?'second':TR.hints?'hint':'first'):'fail';TR.res={ok,u:uu,san:m.san,k,ms,...extra};grade(p,k,{ms,hints:TR.hints,tries:TR.tries+(ok?0:1)});drawTrainer()};
- if(uu===o.bu){finish(true,{why:'É o lance indicado pelo motor.'});return}
- if(ch.in_checkmate()){finish(true,{alt:true,why:'Dá xeque-mate imediatamente.'});return}
+ const p=TR.p,o=p.o;if(TR.done||TR.checking||TR.stage!=='move')return;
+ const ch=new Chess(o.fen);const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(!m)return;
+ const uu=m.from+m.to+(m.promotion||'');const ms=Date.now()-TR.t0;TR.showing=true;
+ const finish=(ok,extra)=>{TR.done=true;TR.stage='done';clearInterval(TR.timer);TR.flash=ok?'ok':'no';const k=ok?(TR.tries?'second':TR.hints?'hint':'first'):'fail';TR.res={ok,u:uu,san:m.san,k,ms,...extra};grade(p,k,{ms,hints:TR.hints,tries:TR.tries+(ok?0:1)});startCv();drawTrainer()};
+ if(uu===o.bu){finish(true,{why:'É exatamente a ideia que a posição pedia.',myPv:o.pv&&o.pv[0]===o.bu?o.pv:[o.bu]});return}
+ if(ch.in_checkmate()){finish(true,{alt:true,why:'Xeque-mate imediato.',myPv:[uu]});return}
  let verdict=null;
  if(uu===o.u&&o.rpv&&o.rpv.length){
-  verdict={ok:false,refute:playLine(ch.fen(),o.rpv),why:`É o lance jogado na partida: a chance de vencer caiu ${o.drop} pontos.`};
+  verdict={ok:false,pv:o.rpv,why:consequence(ch.fen(),o.rpv)+' Foi o lance jogado na partida.',tech:`Na partida a chance de vencer caiu ${o.drop} pontos com este lance.`};
  }else{
   TR.checking=true;drawTrainer();
   try{
    if(!TR.base)TR.base=await evalAfter(o.fen,o.bu);
    const A=await evalAfter(o.fen,uu);if(TR.p!==p)return;
-   const B=TR.base.e,U=A.e;const refute=A.pv&&A.pv.length?playLine(A.fen,A.pv):null;
+   const B=TR.base.e,U=A.e;
    if(o.n){
     const bestN=B.end==='mate'?1:B.mate>0?B.mate+1:o.n;const myN=U.mate>0?U.mate+1:null;
-    if(myN&&myN<=bestN)verdict={ok:true,why:`Também força mate em ${myN}.`};
-    else if(myN)verdict={ok:false,refute,why:`Ainda há mate, mas em ${myN} lances; existe mate em ${bestN}.`};
-    else verdict={ok:false,refute,why:`O mate forçado se perde.`};
+    if(myN&&myN<=bestN)verdict={ok:true,pv:A.pv,why:`Também força o mate em ${myN} lance${myN>1?'s':''}.`,tech:`Mate em ${myN}; o mais curto era em ${bestN}.`};
+    else if(myN)verdict={ok:false,pv:A.pv,why:`O mate continua, mas fica mais longo (${myN} lances). Existe um caminho mais curto.`,tech:`Mate em ${myN}; existe mate em ${bestN}.`};
+    else verdict={ok:false,pv:A.pv,why:'O mate forçado se perde: o rei adversário encontra uma saída.',tech:`Sem mate forçado depois do lance (existia mate em ${bestN}).`};
    }else{
     const wb=wpU(B),wu=wpU(U);const d=Math.max(0,Math.round(wb-wu));const same=cat(wb)===cat(wu);
-    verdict=d<=TOL&&same?{ok:true,why:`Aceito: a posição continua ${cat(wu)} (${fmt(wu)}% de chance) e fica a ${d} ponto${d===1?'':'s'} do melhor lance (${fmt(wb)}%). O limite é ${TOL} pontos sem mudar o resultado esperado.`}
-     :{ok:false,refute,why:!same?`Muda o resultado esperado: com o melhor lance a posição fica ${cat(wb)} (${fmt(wb)}%); com o seu, ${cat(wu)} (${fmt(wu)}%).`:`A chance de vencer cai de ${fmt(wb)}% para ${fmt(wu)}% (${d} pontos; o limite é ${TOL}).`};
+    const tech=`Chance de vencer: melhor lance ${fmt(wb)}%, seu lance ${fmt(wu)}% (diferença de ${d} ponto${d===1?'':'s'}; aceito até ${TOL} sem mudar o resultado esperado). Profundidade ${DEPTH_CHECK}.`;
+    verdict=d<=TOL&&same?{ok:true,pv:A.pv,why:`A posição continua ${cat(wu)}, praticamente igual à do melhor lance.`,tech}
+     :{ok:false,pv:A.pv,why:consequence(A.fen,A.pv)+(!same?` A posição passa de ${cat(wb)} para ${cat(wu)}.`:''),tech};
    }
   }catch(err){
-   TR.checking=false;if(TR.p!==p)return;TR.engFail=true;TR.flash=null;
-   TR.fb={kind:'engine',t:`Não foi possível conferir ${m.san} com o motor agora. Isso não conta como erro: tente outro lance, peça uma dica ou veja a solução.`};
+   TR.checking=false;TR.showing=false;if(TR.p!==p)return;TR.engFail=true;TR.flash=null;
+   TR.fb={kind:'engine',t:'Não consegui conferir esse lance agora. Isso não conta como erro: tente outro lance, peça uma dica, veja a solução ou pule para a próxima.'};
    try{TR.eng&&TR.eng.restart().catch(()=>{})}catch(_){}
    drawTrainer();return;
   }
   TR.checking=false;
  }
- if(verdict.ok){finish(true,{alt:true,why:verdict.why});return}
+ if(verdict.ok){finish(true,{alt:true,why:verdict.why,tech:verdict.tech,myPv:[uu].concat(verdict.pv||[])});return}
  if(TR.tries===0){
   TR.tries=1;TR.wrongU=uu;TR.flash='no';
-  const r=verdict.refute;
-  const line=r&&r.moves.length?(r.mate?` O adversário teria mate: ${lineText(r.moves,5)}.`:r.gain>=1?` O adversário responde ${r.moves[0].san} e ganha ${matName(r.gain)}.`:` A melhor resposta é ${r.moves[0].san}.`):'';
-  TR.fb={kind:'retry',t:`${m.san}: ${verdict.why}${line} Tente de novo.`};drawTrainer();return;
+  TR.fb={kind:'retry',t:verdict.why+' Tente de novo.',tech:verdict.tech};drawTrainer();
+  /* mostra o lance por um instante e volta a peça para a posição original */
+  clearTimeout(TR.backT);TR.backT=setTimeout(()=>{if(TR.p===p&&!TR.done){TR.showing=false;drawTrainer()}},900);return;
  }
- finish(false,{refute:verdict.refute,why:verdict.why});
+ finish(false,{why:verdict.why,tech:verdict.tech,myPv:[uu].concat(verdict.pv||[])});
 }
-function showSolution(){const ms=Date.now()-TR.t0;TR.done=true;TR.flash=null;const k=TR.engFail?'engine':'shown';TR.res={ok:false,show:true,k,ms};grade(TR.p,k,{ms,hints:TR.hints,tries:TR.tries});drawTrainer()}
+function showSolution(timeout){const ms=Date.now()-TR.t0;TR.done=true;TR.stage='done';clearInterval(TR.timer);TR.flash=null;const k=TR.engFail?'engine':timeout?'fail':'shown';TR.res={ok:false,show:true,k,ms,timeout};grade(TR.p,k,{ms,hints:TR.hints,tries:TR.tries});startCv();drawTrainer()}
+
+/* ================= consequências: seu lance x melhor lance ================= */
+function linePos(fen,us){const out=[{fen}];const ch=new Chess(fen);for(const u of us.slice(0,8)){const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(!m)break;out.push({fen:ch.fen(),u:m.from+m.to+(m.promotion||''),san:m.san,c:m.color,prev:out[out.length-1].fen})}return out}
+function startCv(){
+ const o=TR.p.o,r=TR.res;const best=o.pv&&o.pv.length?(o.pv[0]===o.bu?o.pv:[o.bu].concat(o.pv)):[o.bu];
+ const mine=r.u&&r.u!==o.bu?(r.myPv||[r.u]):null;
+ TR.cv={lines:{best:linePos(o.fen,best),mine:mine?linePos(o.fen,mine):null},mode:mine&&!r.ok?'mine':'best',i:r.u?1:0};
+ clearTimeout(TR.cvT);if(r.u&&TR.cv.lines[TR.cv.mode].length>2)TR.cvT=setTimeout(()=>{if(TR.cv&&TR.cv.i===1){TR.cv.i=2;drawTrainer()}},750);
+}
+function cvCaption(){const C=TR.cv;const L=C.lines[C.mode];const x=L[C.i];const me=TR.p.o.fen.split(' ')[1];
+ if(!x||!x.u)return C.mode==='best'?'Posição do exercício. Avance para ver a melhor ideia.':'Posição do exercício. Avance para ver o seu lance.';
+ return LAL.plyText(x.prev,x.u,x.c===me)}
 
 /* ================= telas do treino ================= */
+function ctxLine(p){
+ const o=p.o,g=p.g;const me=o.fen.split(' ')[1];let st='';
+ if(p.a&&p.a.ev&&p.a.ev[o.i]!=null){const w=LAL.wpW(p.a.ev[o.i]);const m=me==='w'?w:100-w;st=m>=80?'Você estava ganhando.':m>=60?'Você estava melhor.':m>40?'A posição estava equilibrada.':m>20?'Você estava pior.':'A posição já era difícil.'}
+ return `Partida contra ${esc(g.opp)} · ${fdate(g.ts)} · você de ${me==='w'?'brancas':'pretas'} · lance ${o.fen.split(' ')[5]}. ${st}`;
+}
 function trainerHTML(p,ctx){
  const o=p.o,turn=o.fen.split(' ')[1]==='w'?'Brancas':'Pretas';
  return `<div class="tr trn">
   <div class="tb">${ctx.bar||''}<div class="bstage" id="tbs"><div id="tbd"></div></div>
-   <div class="tturn"><span class="side-dot ${o.fen.split(' ')[1]}"></span><b>${turn} jogam</b> · ${o.n?`mate em ${o.n}`:PH[o.ph].toLowerCase()}</div></div>
-  <div class="tinfo card"><div class="sm" style="color:var(--accink);font-weight:700">${ctx.head||''}${o.n?`Mate em ${o.n}`:PH[o.ph]}</div><h2 style="margin:4px 0 8px">${o.n?'Encontre o caminho mais rápido para o mate':'Encontre o melhor lance'}</h2><p class="mut sm">Da sua partida contra ${esc(p.g.opp)} em ${fdate(p.g.ts)}. Toque numa peça e depois na casa de destino, ou digite o lance.</p>
-   <div class="kq" style="margin-top:10px"><b>Pergunta-chave:</b> ${esc(o.tags[0]?TAGS[o.tags[0]].q:'Quais são as ameaças dos dois lados?')}</div>
-   <form id="tmv" class="tmv" autocomplete="off"><label class="sr" for="tmvI">Digitar lance</label><input class="f" id="tmvI" placeholder="Digite o lance (ex.: Cf3, Nf3 ou g1f3)" autocapitalize="none" spellcheck="false"><button class="btn sm" type="submit">Jogar</button></form></div>
+   <div class="tturn"><span class="side-dot ${o.fen.split(' ')[1]}"></span><b>${turn} jogam</b><span class="ttag">${o.n?`mate em ${o.n}`:PH[o.ph].toLowerCase()}</span><span class="tclock" id="tclock" hidden></span></div>
+   <div id="tcv"></div></div>
+  <div class="tinfo"><div class="tctx sm mut">${ctx.head||''}${ctxLine(p)}</div><div id="tq" aria-live="polite"></div>
+   <form id="tmv" class="tmv" autocomplete="off"><label class="sr" for="tmvI">Digitar lance</label><input class="f" id="tmvI" placeholder="Ou digite o lance (ex.: Cf3)" autocapitalize="none" spellcheck="false" enterkeyhint="go"><button class="btn sm" type="submit">Jogar</button></form></div>
   <div class="tact"><div id="tfb" aria-live="polite"></div><div class="tbtns" id="tact"></div></div>
-  <div class="card texp" id="texp" hidden></div></div>`;
+  <div class="texp" id="texp" hidden></div></div>`;
+}
+function boardFor(){
+ if(TR.B&&document.contains(TR.B.root))return TR.B;
+ const o=TR.p.o;TR.B=new LAL.Board($('#tbd'),{interactive:true,flip:o.fen.split(' ')[1]==='b',label:'Posição do exercício',
+  onMove:(u)=>{if(TR.stage==='explore'){const X=TR.ex;X.line=X.line.slice(0,X.i);X.line.push({u,fen:TR.B.fen});X.i++;drawTrainer();return}tryMove(u)},
+  onPick:sq=>answerQ(sq)});
+ return TR.B;
 }
 function drawTrainer(){
- const p=TR.p;if(!p||!$('#tbd'))return;const o=p.o;const ch=new Chess(o.fen);const flip=o.fen.split(' ')[1]==='b';
- const dests=TR.sel&&!TR.done?ch.moves({square:TR.sel,verbose:true}).map(m=>({to:m.to,cap:!!m.captured})):[];
- let arrows=[],mark=[];
- if(TR.done){if(TR.res?.u&&TR.res.u!==o.bu)arrows.push([TR.res.u,TR.res.ok?'g':'r']);if(!(TR.res?.ok&&TR.res.alt))arrows.push([o.bu,'g']);else arrows.push([o.bu,'b'])}
- else{if(TR.wrongU&&!TR.sel)arrows.push([TR.wrongU,'r']);if(TR.hints>=2)mark.push(o.bu.slice(0,2));if(TR.hints>=3)mark.push(o.bu.slice(2,4))}
- $('#tbd').innerHTML=boardSVG({fen:o.fen,flip,sel:TR.sel,dests,hit:!TR.done&&!TR.checking,arrows,mark,hl:TR.res?.u?[TR.res.u.slice(0,2),TR.res.u.slice(2,4)]:[],label:'Posição do exercício'});
- const st=$('#tbs');const pr=st.querySelector('.promo');if(pr)pr.remove();if(TR.promo)st.insertAdjacentHTML('beforeend',promoPicker(TR.promo.color));
- if(TR.flash){const f=TR.flash;TR.flash=null;st.classList.remove('flash-ok','flash-no');void st.offsetWidth;st.classList.add('flash-'+f);if(navigator.vibrate&&matchMedia('(pointer:coarse)').matches)try{navigator.vibrate(f==='ok'?20:[30,40,30])}catch(e){}}
- const fb=$('#tfb'),ac=$('#tact'),ex=$('#texp'),form=$('#tmv');if(form)form.hidden=TR.done;
- if(TR.checking){fb.innerHTML='<div class="fb wait">Conferindo o seu lance com o motor…</div>';ac.innerHTML='';return}
+ const p=TR.p;if(!p||!$('#tbd'))return;const o=p.o,me=o.fen.split(' ')[1];const B=boardFor();
+ /* tabuleiro */
+ if(TR.stage==='ask')B.set({fen:o.fen,interactive:TR.qOk==null,pick:TR.qOk==null,arrows:[],last:[],marks:TR.qOk!=null?TR.q.ans:[]});
+ else if(TR.stage==='explore'){const X=TR.ex;const f=X.i?X.line[X.i-1].fen:o.fen;const lm=X.i?X.line[X.i-1].u:null;B.set({fen:f,interactive:true,pick:false,color:'both',arrows:[],marks:[],last:lm?[lm.slice(0,2),lm.slice(2,4)]:[]})}
+ else if(TR.stage==='done'){const C=TR.cv;const L=C.lines[C.mode];const x=L[Math.min(C.i,L.length-1)];B.set({fen:x.fen,interactive:false,pick:false,arrows:C.i===0?[[o.bu,C.mode==='best'?'g':'b']]:[],marks:[],last:x.u?[x.u.slice(0,2),x.u.slice(2,4)]:[]})}
+ else if(!TR.showing&&!TR.checking){const mk=[];if(TR.hints>=2)mk.push(o.bu.slice(0,2));if(TR.hints>=3)mk.push(o.bu.slice(2,4));B.set({fen:o.fen,interactive:true,pick:false,color:me,arrows:TR.wrongU?[[TR.wrongU,'r']]:[],marks:mk,last:[]})}
+ else B.set({interactive:false});
+ const st=$('#tbs');if(TR.flash){const f=TR.flash;TR.flash=null;st.classList.remove('flash-ok','flash-no');void st.offsetWidth;st.classList.add('flash-'+f);if(navigator.vibrate&&matchMedia('(pointer:coarse)').matches)try{navigator.vibrate(f==='ok'?20:[30,40,30])}catch(e){}}
+ const tq=$('#tq'),fb=$('#tfb'),ac=$('#tact'),ex=$('#texp'),form=$('#tmv'),cv=$('#tcv');form.hidden=TR.stage!=='move';
+ /* relógio do treino com tempo */
+ const ck=$('#tclock');ck.hidden=!(TR.deadline&&TR.stage==='move');clearInterval(TR.timer);
+ if(TR.deadline&&TR.stage==='move'){const tick=()=>{const left=Math.max(0,Math.ceil((TR.deadline-Date.now())/1000));ck.textContent=`${left} s`;ck.classList.toggle('low',left<=10);if(left<=0&&!TR.done&&!TR.checking){clearInterval(TR.timer);showSolution(true)}};tick();TR.timer=setInterval(tick,500)}
+ cv.innerHTML='';
+ /* etapa 1: pergunta */
+ if(TR.stage==='ask'){
+  tq.innerHTML=LAL.coach(TR.qMsg?TR.qMsg.mood:'apresenta',TR.qMsg?TR.qMsg.t:TR.q.t,{title:TR.qMsg?'':'Antes do lance',force:true});
+  fb.innerHTML='';ac.innerHTML=TR.qOk!=null?`<button class="btn pri" data-tr="tomove">Agora encontre o melhor lance</button>`:`<button class="btn ghost" data-tr="skipq">Pular a pergunta</button>`;ex.hidden=true;return}
+ if(TR.stage==='explore'){const X=TR.ex;
+  tq.innerHTML=LAL.coach('pensa',TR.done?'Teste outras ideias. O motor avalia cada posição.':'Mova as peças dos dois lados para testar ideias. Nada aqui conta como resposta.',{force:true});
+  fb.innerHTML=TR.done?'<div class="sm mut" id="txev">Avaliando…</div>':'';
+  cv.innerHTML=`<div class="cvbar" role="group" aria-label="Explorar"><button class="icon-btn" data-tr="exundo" aria-label="Desfazer" ${X.i?'':'disabled'}>↶</button><button class="icon-btn" data-tr="exredo" aria-label="Refazer" ${X.i<X.line.length?'':'disabled'}>↷</button><button class="btn sm ghost" data-tr="exreset">Voltar à posição</button></div>`;
+  ac.innerHTML=`<button class="btn pri" data-tr="exback">${TR.done?'Voltar à explicação':'Voltar a responder'}</button>`;ex.hidden=true;
+  if(TR.done){const f=X.i?X.line[X.i-1].fen:o.fen;clearTimeout(TR.exT);TR.exT=setTimeout(async()=>{try{const eng=await engineFor();const e=await evalPos(eng,f,12);const el=$('#txev');if(el&&TR.stage==='explore')el.outerHTML=`<div id="txev">${LAL.posText(f,e,me)}</div>`}catch(err){const el=$('#txev');if(el)el.textContent='Não foi possível avaliar agora.'}},150)}
+  return}
+ if(TR.checking){fb.innerHTML='<div class="fb wait">Conferindo o seu lance…</div>';ac.innerHTML='';return}
+ /* etapa 2: lance */
  if(!TR.done){
-  let h='';if(TR.fb)h+=`<div class="fb ${TR.fb.kind==='engine'?'wait':'no'}">${esc(TR.fb.t)}</div>`;
-  if(TR.hints)h+=`<div class="hints">${[1,2,3].filter(l=>l<=TR.hints).map(l=>`<div class="fb wait">${ico('bulb','',16)} ${esc(hintText(o,l))}</div>`).join('')}</div>`;
+  tq.innerHTML=TR.fb?LAL.coach(TR.fb.kind==='engine'?'pensa':'pensa',TR.fb.t,{force:true}):(TR.qOk!=null||TR.qMsg?'':`<h2 class="tq-h">${o.n?'Encontre o caminho mais rápido para o mate':'Encontre o melhor lance'}</h2><p class="sm mut" style="margin:4px 0 0">${esc(o.tags[0]?TAGS[o.tags[0]].q:'Quais são as ameaças dos dois lados?')}</p>`)||`<h2 class="tq-h">${o.n?'Agora, o mate mais rápido':'Agora, o melhor lance'}</h2><p class="sm mut" style="margin:4px 0 0">Mova a peça no tabuleiro: toque ou arraste.</p>`;
+  let h='';if(TR.fb&&TR.fb.tech)h+=`<details class="tech"><summary>Detalhes técnicos</summary><p>${esc(TR.fb.tech)}</p></details>`;
+  if(TR.hints)h+=`<div class="hints">${[1,2,3].filter(l=>l<=TR.hints).map(l=>`<div class="hint">${ico('bulb','',16)}<span>${esc(LAL.hint(o,l))}</span></div>`).join('')}</div>`;
   fb.innerHTML=h;
-  ac.innerHTML=`${TR.hints<3?`<button class="btn" data-tr="hint">${ico('bulb')}${['Dica','Mais uma dica','Última dica'][TR.hints]}</button>`:''}<button class="btn ghost" data-tr="show">Solução</button><button class="btn ghost" data-tr="skip">Pular</button>`;
+  ac.innerHTML=`${TR.hints<3?`<button class="btn" data-tr="hint">${ico('bulb')}${['Dica','Mais uma dica','Última dica'][TR.hints]}</button>`:''}<button class="btn ghost" data-tr="explore">Explorar</button><button class="btn ghost" data-tr="show">Solução</button><button class="btn ghost" data-tr="skip">Pular</button>`;
   ex.hidden=true;return}
- const r=TR.res;const s=S.train[p.id];
- const head=r.ok?`${ico('check','',18)} ${r.alt?`${esc(r.san)} também resolve.`:r.k==='first'?'Exato! Esse é o melhor lance.':'Certo! Esse é o melhor lance.'} <span class="tag ${r.k==='first'?'g':'n'}">${KLABEL[r.k]}</span>`:`${r.show?'Solução':'Não foi dessa vez'}: o melhor era <b>${esc(o.best)}</b>.${r.san&&!r.show?` Você jogou ${esc(r.san)}.`:''}${r.k==='engine'?' <span class="tag n">não conta como erro</span>':''}`;
- fb.innerHTML=`<div class="fb ${r.ok?'ok':'no'}">${head}</div>${r.why?`<p class="sm" style="margin:8px 0 0">${esc(r.why)}</p>`:''}<p class="sm mut" style="margin:6px 0 0">${r.ms!=null?`Tempo: ${fmt(r.ms/1000,0)} s · `:''}Próxima revisão: ${s&&r.k!=='engine'?nextTxt(s.due):'—'}.</p>`;
- const e=explain(o);
- ex.hidden=false;ex.innerHTML=`<h3 style="margin-bottom:8px">Por que ${esc(o.best)}?</h3><div class="explain"><span>${e.best}</span>${e.played?`<span>${e.played}</span>`:''}${r.refute&&r.refute.moves.length&&r.u!==o.u?`<span>Depois de ${esc(r.san)}: ${esc(lineText(r.refute.moves,6))}.</span>`:''}</div><p class="sm mut" style="margin:10px 0 0">Na partida você jogou <span class="mv-p">${esc(o.mv)}</span>.</p>${o.tags.length?`<p class="sm" style="margin:8px 0 0"><b>Tema:</b> ${o.tags.map(t=>`<span class="tag">${esc(TAGS[t].n)}</span>`).join(' ')}</p><p class="sm mut" style="margin:6px 0 0">${esc(TAGS[o.tags[0]].lic)}</p>`:''}<p class="sm faint" style="margin:8px 0 0">Linhas calculadas pelo Stockfish.</p>`;
- ac.innerHTML=`<button class="btn pri" data-tr="next">Próxima posição</button><a class="btn ghost" href="#partida/${keyOf(p.g.key)}/${o.i}">Ver na partida</a>`;
- setTimeout(()=>{const b=$('[data-tr=next]');b&&b.focus({preventScroll:true})},30);
+ /* etapa 3: resultado, consequência e explicação */
+ const r=TR.res;const s=S.train[p.id];const C=TR.cv;const L=C.lines[C.mode];
+ const mood=r.ok?(r.k==='first'?'comemora':'orgulho'):r.k==='engine'?'pensa':'incentiva';
+ const headTxt=r.ok?(r.alt?`Também resolve! ${r.why}`:r.k==='first'?`${LAL.coachSay('bom')}`:`Certo! ${r.why}`):r.show?(r.timeout?'O tempo acabou. Veja a ideia no tabuleiro.':'Esta é a ideia da posição. Avance no tabuleiro para ver.'):`${r.why} ${LAL.coachSay('erro')}`;
+ tq.innerHTML=LAL.coach(mood,headTxt,{force:true,title:r.ok?KLABEL[r.k][0].toUpperCase()+KLABEL[r.k].slice(1):''});
+ cv.innerHTML=`<div class="cvbar" role="group" aria-label="Ver a consequência">${C.lines.mine?`<div class="seg sm" role="tablist"><button role="tab" data-cv="mine" aria-selected="${C.mode==='mine'}">Seu lance</button><button role="tab" data-cv="best" aria-selected="${C.mode==='best'}">Melhor ideia</button></div>`:''}<button class="icon-btn" data-tr="cvprev" aria-label="Lance anterior" ${C.i?'':'disabled'}>${ico('prev')}</button><button class="icon-btn" data-tr="cvnext" aria-label="Próximo lance" ${C.i<L.length-1?'':'disabled'}>${ico('next')}</button></div><p class="cvcap">${esc(cvCaption())}</p>`;
+ fb.innerHTML=`${r.tech?`<details class="tech"><summary>Detalhes técnicos</summary><p>${esc(r.tech)}</p></details>`:''}<p class="sm faint" style="margin:6px 0 0">${r.ms!=null?`Tempo: ${fmt(r.ms/1000,0)} s · `:''}Próxima revisão: ${s&&r.k!=='engine'?nextTxt(s.due):'quando você quiser'}.</p>`;
+ const X=LAL.explainMove(o);
+ ex.hidden=false;ex.innerHTML=`<h3>Sobre esta posição</h3>${LAL.explainHTML(X)}${X.motifs&&X.motifs.length?`<p class="sm" style="margin:8px 0 0">${X.motifs.map(m=>`<span class="tag n">${esc(LAL.MOTIF[m])}</span>`).join(' ')}</p>`:''}`;
+ ac.innerHTML=`<button class="btn pri" data-tr="next">Próxima posição</button><button class="btn ghost" data-tr="explore">Testar outra ideia</button><a class="btn ghost" href="#partida/${keyOf(p.g.key)}/${o.i}">Ver na partida</a>`;
+ setTimeout(()=>{const b=$('[data-tr=next]');b&&!document.activeElement?.closest('#tbd,#tcv')&&b.focus({preventScroll:true})},30);
 }
+
+/* lance digitado: aceita notação inglesa (Nf3), portuguesa (Cf3) ou coordenadas (g1f3) */
+function parseTyped(fen,txt){
+ const t=txt.trim().replace(/\s+/g,'').replace(/[!?]+$/,'');if(!t)return null;const ch=new Chess(fen);
+ if(/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(t)){const m=ch.move({from:t.slice(0,2).toLowerCase(),to:t.slice(2,4).toLowerCase(),promotion:(t[4]||'').toLowerCase()||undefined});return m?m.from+m.to+(m.promotion||''):null}
+ let m=ch.move(t,{sloppy:true});
+ if(!m){const pt=t.replace(/^R/,'K').replace(/^D/,'Q').replace(/^T/,'R').replace(/^C/,'N').replace(/=([DTBC])$/,(_,p)=>'='+({D:'Q',T:'R',B:'B',C:'N'}[p]));m=ch.move(pt,{sloppy:true})}
+ return m?m.from+m.to+(m.promotion||''):null;
+}
+
 
 function segs(){const t=S.ui.tsub;const L=[['sessao','Hoje'],['livre','Por tema'],['derrotas','Derrotas'],['revisao','Domínio'],['finais','Finais']];if(TR.set&&TR.set.kind==='jogo')L.splice(1,0,['jogo','Partida']);return `<div class="seg" role="tablist" aria-label="Seções do treino">${L.map(([k,n])=>`<button role="tab" data-tsub="${k}" aria-selected="${t===k}">${n}</button>`).join('')}</div>`}
 function streak(){const today=day(Date.now());let n=0;for(let d=new Date();;d.setDate(d.getDate()-1)){const k=day(d.getTime());if(S.log[k]?.n)n++;else if(k!==today)break;if(n>3650)break}return n}
@@ -270,7 +340,7 @@ VIEWS.treino=function(){
  if(t==='derrotas')return TR.set&&TR.set.kind==='derrota'?runSet(head):head+derrotas();
  if(t==='jogo')return runSet(head);
  if(t==='livre'){
-  const chips=`<div class="chips tchips">${TEMAS.map(([k,n])=>{const c=all.filter(p=>temaOk(p,k)).length;return k==='dificeis'&&!c?'':`<button class="chip" data-tema="${k}" data-tsub="livre" aria-pressed="${S.ui.tema===k}">${n} <span class="faint">${c}</span></button>`}).join('')}</div>`;
+  const chips=`<div class="chips tchips">${TEMAS.map(([k,n])=>{const c=all.filter(p=>temaOk(p,k)).length;return k==='dificeis'&&!c?'':`<button class="chip" data-tema="${k}" data-tsub="livre" aria-pressed="${S.ui.tema===k}">${n} <span class="faint">${c}</span></button>`}).join('')}<button class="chip" data-timed aria-pressed="${!!S.ui.timed}">Com relógio</button></div>`;
   if(!TR.p||TR.src!=='livre'){const p=pickFree();if(p)load(p,'livre')}
   if(!TR.p)return head+chips+`<div class="card empty"><h3>${S.ui.tema==='dificeis'?'Nenhuma posição difícil pendente':'Tudo revisado neste tema'} ${ico('check','',18)}</h3><p>As próximas revisões chegam conforme os intervalos. Escolha outro tema ou volte amanhã.</p></div>`;
   return head+chips+trainerHTML(TR.p,{head:S.ui.tema==='dificeis'?'Difícil · ':''});
@@ -360,27 +430,32 @@ LAL.lossInfo=lossInfo;
 document.addEventListener('click',e=>{
  if(S.route.v!=='treino')return;
  if(e.target.closest('[data-more-loss]')){S.ui.lossN=(S.ui.lossN||8)+8;render();return}
- const lb=e.target.closest('[data-loss]');if(lb){const g=byKey.get(lb.dataset.loss);if(g){const i=lossInfo(g,S.ana.get(g.key));const ids=i.moments.map(o=>g.key+'#'+o.i).filter(id=>pById(id));if(ids.length){startSet('derrota',g,ids,'Derrota');render();window.scrollTo(0,0)}else LAL.toast('Os momentos desta derrota coincidem com posições de outras partidas e já estão no seu banco.')}return}
+ const lb=e.target.closest('[data-loss]');if(lb){const g=byKey.get(lb.dataset.loss);if(g){const i=lossInfo(g,S.ana.get(g.key));const ids=i.moments.map(o=>g.key+'#'+o.i).filter(id=>pById(id));if(ids.length){startSet('derrota',g,ids,'Review guiado');render();window.scrollTo(0,0)}else LAL.toast('Os momentos desta derrota coincidem com posições de outras partidas e já estão no seu banco.')}return}
  if(S.ui.tsub==='finais'){acClick(e);return}
+ if(e.target.closest('[data-timed]')){S.ui.timed=!S.ui.timed;resetTrainer();render();return}
  if(!TR.p)return;
- const pr=e.target.closest('#tbs [data-promo]');if(pr&&TR.promo){const u=TR.promo.from+TR.promo.to+pr.dataset.promo;TR.promo=null;tryMove(u);return}
- if(e.target.closest('#tbs .promo')){TR.promo=null;drawTrainer();return}
- const sq=e.target.closest('#tbd [data-sq]');
- if(sq&&!TR.done&&!TR.checking){const st={fen:TR.p.o.fen,sel:TR.sel,promo:null};const r=clickSquare(st,sq.dataset.sq,u=>tryMove(u));if(r!=='move'){TR.sel=st.sel;TR.promo=st.promo;drawTrainer()}return}
+ const cvb=e.target.closest('[data-cv]');if(cvb&&TR.cv){TR.cv.mode=cvb.dataset.cv;TR.cv.i=1;clearTimeout(TR.cvT);drawTrainer();return}
  const b=e.target.closest('[data-tr]');if(!b)return;const t=b.dataset.tr;
  if(t==='next'||t==='skip'){
-  if(t==='skip'){const s=S.train[TR.p.id];if(s){s.due=Date.now()+30*6e4;kvU('train',S.train)}if(TR.src==='sessao'&&S.sess){S.sess.ids=S.sess.ids.filter(id=>id!==TR.p.id).concat(TR.p.id);kvU('sess',S.sess)}if(TR.set&&TR.set.ids.includes(TR.p.id)&&!(TR.p.id in TR.set.res))TR.set.res[TR.p.id]=false}
-  resetTrainer();render();window.scrollTo({top:0,behavior:'smooth'});
- }
- else if(t==='show')showSolution();
- else if(t==='hint'){TR.hints=Math.min(3,TR.hints+1);drawTrainer()}
+  if(t==='skip'){const s=S.train[TR.p.id];if(s){s.due=Date.now()+30*6e4;kvU('train',S.train)}if(TR.src==='sessao'&&S.sess){if(TR.engFail&&!S.sess.res[TR.p.id]){S.sess.res[TR.p.id]={q:null,ok:null,k:'engine'};}else S.sess.ids=S.sess.ids.filter(id=>id!==TR.p.id).concat(TR.p.id);kvU('sess',S.sess)}if(TR.set&&TR.set.ids.includes(TR.p.id)&&!(TR.p.id in TR.set.res))TR.set.res[TR.p.id]=TR.engFail?null:false}
+  resetTrainer();render();window.scrollTo({top:0,behavior:'smooth'});return}
+ if(t==='show'){showSolution();return}
+ if(t==='hint'){TR.hints=Math.min(3,TR.hints+1);drawTrainer();return}
+ if(t==='skipq'||t==='tomove'){startMoveStage();drawTrainer();return}
+ if(t==='explore'){clearTimeout(TR.backT);TR.showing=false;TR.stage='explore';TR.ex={line:[],i:0};drawTrainer();return}
+ if(t==='exback'){TR.stage=TR.done?'done':'move';TR.ex=null;drawTrainer();return}
+ if(t==='exundo'&&TR.ex){TR.ex.i=Math.max(0,TR.ex.i-1);drawTrainer();return}
+ if(t==='exredo'&&TR.ex){TR.ex.i=Math.min(TR.ex.line.length,TR.ex.i+1);drawTrainer();return}
+ if(t==='exreset'&&TR.ex){TR.ex.i=0;drawTrainer();return}
+ if((t==='cvprev'||t==='cvnext')&&TR.cv){clearTimeout(TR.cvT);const L=TR.cv.lines[TR.cv.mode];TR.cv.i=Math.max(0,Math.min(L.length-1,TR.cv.i+(t==='cvnext'?1:-1)));drawTrainer();return}
 });
 document.addEventListener('keydown',e=>{
- if(S.route.v!=='treino')return;
- if(TR.promo&&/^[qrbn]$/i.test(e.key)){e.preventDefault();const u=TR.promo.from+TR.promo.to+e.key.toLowerCase();TR.promo=null;tryMove(u);return}
- if(e.key==='Escape'&&TR.promo){TR.promo=null;drawTrainer();return}
+ if(S.route.v!=='treino'||!TR.p||S.ui.tsub==='finais')return;
  if(e.target.closest('input,textarea,select'))return;
- if(TR.p&&TR.done&&(e.key==='Enter'||e.key===' ')&&!e.target.closest('a,button')){e.preventDefault();$('[data-tr=next]')?.click()}
+ if(TR.stage==='done'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();$(`[data-tr=${e.key==='ArrowLeft'?'cvprev':'cvnext'}]`)?.click();return}
+ if(TR.stage==='explore'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();$(`[data-tr=${e.key==='ArrowLeft'?'exundo':'exredo'}]`)?.click();return}
+ if(TR.stage==='explore'&&e.key==='Escape'){$('[data-tr=exback]')?.click();return}
+ if(TR.done&&(e.key==='Enter'||e.key===' ')&&!e.target.closest('a,button,.cb')){e.preventDefault();$('[data-tr=next]')?.click()}
 });
 
 /* ================= academia de finais ================= */
