@@ -138,7 +138,7 @@ LAL.startGameSession=startGameSession;
 const pcAt=(fen,sq)=>{const G=LAL.grid(fen);const r=8-+sq[1],f='abcdefgh'.indexOf(sq[0]);return G[r]&&G[r][f]};
 const nmA=t=>({q:'a dama',r:'a torre'}[t]||'o '+LAL.NM[t]);
 function question(p){
- const o=p.o;const lv=TR.src==='sessao'&&LAL.planLevel?LAL.planLevel():1;
+ const o=p.o;const lv=TR.src==='derrota'?0:TR.src==='sessao'&&LAL.planLevel?LAL.planLevel():1;
  if(lv===2?!difficult(p):lv===1&&S.train[p.id]&&!difficult(p))return null;/* revisões vão direto ao lance; no nível avançado só as difíceis têm pergunta; no nível base, todas */
  const me=o.fen.split(' ')[1],op=me==='w'?'b':'w';const F=LAL.features(o.fen,o.bu);if(!F)return null;
  const G=LAL.grid(o.fen);const T=LAL.threats(o.fen);
@@ -320,21 +320,25 @@ function parseTyped(fen,txt){
 }
 
 
-function segs(){const t=S.ui.tsub;const L=[['sessao','Hoje'],['livre','Por tema'],['derrotas','Derrotas'],['revisao','Domínio'],['finais','Finais']];if(TR.set&&TR.set.kind==='jogo')L.splice(1,0,['jogo','Partida']);return `<div class="seg" role="tablist" aria-label="Seções do treino">${L.map(([k,n])=>`<button role="tab" data-tsub="${k}" aria-selected="${t===k}">${n}</button>`).join('')}</div>`}
+function segs(){const t=S.ui.tsub;const L=[['sessao','Hoje'],['livre','Por tema'],['derrotas','Review guiado'],['revisao','Domínio'],['finais','Finais']];if(TR.set&&TR.set.kind==='jogo')L.splice(1,0,['jogo','Partida']);return `<div class="seg" role="tablist" aria-label="Seções do treino">${L.map(([k,n])=>`<button role="tab" data-tsub="${k}" aria-selected="${t===k}">${n}</button>`).join('')}</div>`}
 function streak(){const today=day(Date.now());let n=0;for(let d=new Date();;d.setDate(d.getDate()-1)){const k=day(d.getTime());if(S.log[k]?.n)n++;else if(k!==today)break;if(n>3650)break}return n}
 function setBar(G){return `<div class="sessbar" aria-label="Progresso">${G.ids.map(id=>`<i class="${id===TR.p?.id&&TR.done?(TR.res?.ok?'ok':'no'):G.res[id]===true?'ok':G.res[id]===false?'no':id===TR.p?.id?'cur':''}"></i>`).join('')}</div>`}
 function runSet(head){
  const G=TR.set;const next=G.ids.find(id=>!(id in G.res));
- if(!(TR.p&&TR.src===G.kind)){const p=next&&pById(next);if(p)load(p,G.kind);else resetTrainer()}
- if(!TR.p){const ok=Object.values(G.res).filter(Boolean).length;const g=byKey.get(keyOf(G.key));TR.set=null;
+ if(G.kind==='derrota'&&!G.started&&!Object.keys(G.res).length){}else if(!(TR.p&&TR.src===G.kind)){const p=next&&pById(next);if(p)load(p,G.kind);else resetTrainer()}
+ if(G.kind==='derrota'&&!G.started&&!Object.keys(G.res).length){const g=byKey.get(keyOf(G.key));const n=G.ids.length;const loss=g&&g.res==='loss';
+  return head+`<div class="card guided-intro">${LAL.coach('apresenta',`Vamos rever a partida contra ${esc(G.opp)}${g?` (${fdate(g.ts)})`:''}. Separei ${n} momento${n>1?'s':''} que ${loss?'decidiram o resultado':'mais pesaram'}. Em cada um, você vê a posição antes do lance e me diz o que faria: pode mover as peças à vontade. Só depois comparamos com a melhor ideia e o que aconteceu na partida.`,{title:'Review guiado',force:true})}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-gstart>${ico('target')}Começar</button>${g?`<a class="btn ghost" href="#partida/${keyOf(g.key)}">Ver a partida inteira primeiro</a>`:''}<button class="btn ghost" data-gcancel>Voltar</button></div></div>`}
+ if(!TR.p){const ok=Object.values(G.res).filter(Boolean).length;const g=byKey.get(keyOf(G.key));TR.lastSet=G.ids;TR.set=null;
   if(G.kind==='derrota'&&g)return head+lossDone(g,ok,G.ids.length);
+  if(G.title==='Posições parecidas')return head+`<div class="card empty"><h3>Posições parecidas concluídas</h3><p>${ok} de ${G.ids.length} certas. Elas entram na sua revisão espaçada.</p><button class="btn pri" data-tsub="sessao">Voltar ao treino de hoje</button></div>`;
   return head+`<div class="card empty"><h3>Posições da partida contra ${esc(G.opp)} concluídas</h3><p>${ok} de ${G.ids.length} certas. Elas voltam para revisão nos próximos dias.</p><button class="btn pri" data-tsub="sessao">Voltar ao treino de hoje</button></div>`}
  return head+trainerHTML(TR.p,{head:`${G.title} · ${G.ids.indexOf(TR.p.id)+1} de ${G.ids.length} · `,bar:setBar(G)});
 }
 VIEWS.treino=function(){
  if(S.ui.tsub==='jogo'&&!(TR.set&&TR.set.kind==='jogo'))S.ui.tsub='sessao';
  const solving=puzzles().length&&(['sessao','livre','jogo'].includes(S.ui.tsub)||S.ui.tsub==='derrotas'&&TR.set);
- const head=`<div class="pg-h${solving?' slim':''}"><div><h1>Treino</h1><p>${S.ui.tsub==='finais'?'Técnica de finais em trilhas progressivas, jogando contra o motor.':S.ui.tsub==='derrotas'?'Os momentos que decidiram as suas derrotas, para resolver antes de ver a solução.':'Posições reais dos seus erros, priorizadas pelo seu diagnóstico.'}</p></div>${segs()}</div>`;
+ const head=`<div class="pg-h${solving?' slim':''}"><div><h1>Treino</h1><p>${S.ui.tsub==='finais'?'Técnica de finais em trilhas progressivas, jogando contra o motor.':S.ui.tsub==='derrotas'?(TR.set?'Os momentos decisivos da partida: você responde antes de ver a solução.':'Os momentos que decidiram as suas derrotas, para resolver antes de ver a solução.'):'Posições reais dos seus erros, priorizadas pelo seu diagnóstico.'}</p></div>${segs()}</div>`;
  const t=S.ui.tsub;
  if(t==='finais')return head+academy();
  if(t==='revisao')return head+revisao();
@@ -421,21 +425,37 @@ function derrotas(){
   <div style="display:flex;gap:8px;flex-wrap:wrap">${n?`<button class="btn sm ${rv?'':'pri'}" data-loss="${keyOf(x.g.key)}">${ico('target')}${rv?'Refazer':'Estudar'} ${n} momento${n>1?'s':''}</button>`:''}<a class="btn sm ghost" href="#partida/${keyOf(x.g.key)}${x.i.main?'/'+x.i.main.i:''}">Ver partida</a></div></div>`}).join('')}</div>${infos.length>(S.ui.lossN||8)?`<div style="text-align:center;margin-top:14px"><button class="btn" data-more-loss>Mostrar mais derrotas (${infos.length-(S.ui.lossN||8)})</button></div>`:''}`;
 }
 function lossDone(g,ok,n){
- const a=S.ana.get(g.key);const i=lossInfo(g,a);const s=since(g,i.tag);
- return `<div class="card"><h2>Por que esta partida foi perdida</h2><p class="mut" style="margin:6px 0 12px">Contra ${esc(g.opp)} em ${fdate(g.ts)} · você acertou ${ok} de ${n} momentos.</p>
- <div class="sum"><div class="it"><span class="ic r">!</span><div><b>${esc(i.title)}</b>${esc(i.text)}</div></div>
- ${i.main?`<div class="it"><span class="ic b">→</span><div><b>O que mudaria a partida</b>${LAL.explain(i.main).best}</div></div>`:''}
- ${i.tag?`<div class="it"><span class="ic y">≈</span><div><b>Padrão</b>${esc(TAGS[i.tag].d)}</div></div><div class="it"><span class="ic g">↻</span><div><b>Depois desta derrota</b>${sinceTxt(s,i.tag)}</div></div>`:''}</div>
+ const a=S.ana.get(g.key);const loss=g.res==='loss';const i=loss?lossInfo(g,a):null;const ms=guidedMoments(g,a);const main=i?i.main:ms.slice().sort((x,y)=>y.drop-x.drop)[0];const tag=i?i.tag:main&&main.tags[0];const s=since(g,tag);
+ const X=main&&LAL.explainMove?LAL.explainMove(main):null;const rel=relatedIds(g,tag);
+ const mood=ok===n?'orgulho':loss?'incentiva':'explica';
+ const msg=ok===n?`Você encontrou ${n===1?'o lance':'todos os lances'} que faltaram na partida. O próximo passo é enxergar isso no relógio.`:loss?`Derrotas ensinam mais que vitórias. Você acertou ${ok} de ${n} momentos: o padrão abaixo é o que vale levar para a próxima partida.`:`Você acertou ${ok} de ${n} momentos. O padrão abaixo é o que mais custou nesta partida.`;
+ return `<div class="card"><h2>${loss?'Por que esta partida foi perdida':'O que esta partida ensina'}</h2><p class="mut" style="margin:6px 0 12px">Contra ${esc(g.opp)} em ${fdate(g.ts)} · você acertou ${ok} de ${n} momentos.</p>
+ ${LAL.coach(mood,msg,{force:true})}
+ <div class="sum" style="margin-top:12px">${i?`<div class="it"><span class="ic r">!</span><div><b>${esc(i.title)}</b>${esc(X?X.what:i.text)}</div></div>`:X?`<div class="it"><span class="ic r">!</span><div><b>Momento que mais pesou</b>${esc(X.what)}</div></div>`:''}
+ ${X?`<div class="it"><span class="ic b">→</span><div><b>O que mudaria a partida</b>${esc(X.idea)}</div></div>`:''}
+ ${tag?`<div class="it"><span class="ic y">≈</span><div><b>Padrão</b>${esc(TAGS[tag].d)}${X&&X.lesson?' '+esc(X.lesson):''}</div></div><div class="it"><span class="ic g">↻</span><div><b>Depois desta partida</b>${sinceTxt(s,tag)}</div></div>`:''}</div>
  <p class="sm mut" style="margin-top:12px">Estas posições entraram na sua revisão espaçada e voltam nos próximos dias.</p>
- <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" data-tsub="derrotas">Outras derrotas</button>${i.tag?`<button class="btn" data-tema="${i.tag}" data-tsub="livre">Treinar ${esc(TAGS[i.tag].n.toLowerCase())}</button>`:''}</div></div>`;
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${rel.length?`<button class="btn pri" data-related="${keyOf(g.key)}" data-rtag="${tag||''}">${ico('target')}${rel.length} posiç${rel.length>1?'ões parecidas':'ão parecida'} de outras partidas</button>`:''}<button class="btn${rel.length?'':' pri'}" data-tsub="derrotas">Outras derrotas</button><a class="btn ghost" href="#partida/${keyOf(g.key)}">Ver a partida</a></div></div>`;
 }
 LAL.lossInfo=lossInfo;
+/* momentos decisivos de qualquer partida (derrota: os da revisão de derrotas) */
+function guidedMoments(g,a){
+ if(g.res==='loss'){const m=lossInfo(g,a).moments;if(m.length)return m}
+ return a.sum.errs.filter(o=>eligible(o)&&o.drop>=10).sort((x,y)=>y.drop-x.drop).slice(0,4).sort((x,y)=>x.i-y.i);
+}
+function startGuided(g){const a=S.ana.get(g.key);if(!a)return false;const ids=guidedMoments(g,a).map(o=>g.key+'#'+o.i).filter(id=>pById(id));if(!ids.length)return false;startSet('derrota',g,ids,'Review guiado');return true}
+LAL.startGuided=startGuided;LAL.guidedCount=g=>{const a=S.ana.get(g.key);return a?guidedMoments(g,a).filter(o=>pById(g.key+'#'+o.i)).length:0};
+/* posições parecidas de outras partidas, para fixar o padrão */
+function relatedIds(g,tag){const done=new Set(TR.lastSet||[]);return puzzles().filter(p=>p.g.key!==g.key&&(tag?p.o.tags.includes(tag):true)&&!done.has(p.id)).sort((a,b)=>b.g.ts-a.g.ts).slice(0,5).map(p=>p.id)}
 
 /* ================= eventos do treinador ================= */
 document.addEventListener('click',e=>{
  if(S.route.v!=='treino')return;
  if(e.target.closest('[data-more-loss]')){S.ui.lossN=(S.ui.lossN||8)+8;render();return}
- const lb=e.target.closest('[data-loss]');if(lb){const g=byKey.get(lb.dataset.loss);if(g){const i=lossInfo(g,S.ana.get(g.key));const ids=i.moments.map(o=>g.key+'#'+o.i).filter(id=>pById(id));if(ids.length){startSet('derrota',g,ids,'Review guiado');render();window.scrollTo(0,0)}else LAL.toast('Os momentos desta derrota coincidem com posições de outras partidas e já estão no seu banco.')}return}
+ const lb=e.target.closest('[data-loss]');if(lb){const g=byKey.get(lb.dataset.loss);if(g){if(startGuided(g)){render();window.scrollTo(0,0)}else LAL.toast('Os momentos desta derrota coincidem com posições de outras partidas e já estão no seu banco.')}return}
+ if(e.target.closest('[data-gstart]')&&TR.set){TR.set.started=true;render();return}
+ if(e.target.closest('[data-gcancel]')){TR.set=null;resetTrainer();render();return}
+ const rl=e.target.closest('[data-related]');if(rl){const g=byKey.get(rl.dataset.related);if(g){const ids=relatedIds(g,rl.dataset.rtag||null);if(ids.length){startSet('jogo',g,ids,'Posições parecidas');render();window.scrollTo(0,0)}}return}
  if(S.ui.tsub==='finais'){acClick(e);return}
  if(e.target.closest('[data-timed]')){S.ui.timed=!S.ui.timed;resetTrainer();render();return}
  if(!TR.p)return;

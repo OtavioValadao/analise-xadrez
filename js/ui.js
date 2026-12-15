@@ -92,6 +92,7 @@ Object.assign(LAL,{boardSVG,promoPicker});
    então avançar, voltar, roque, captura e promoção só movem o que mudou. */
 const FILES='abcdefgh';
 const PNAME={k:'rei',q:'dama',r:'torre',b:'bispo',n:'cavalo',p:'peão'};
+LAL.applyBoard=()=>{const b=S.cfg.board;if(b)document.documentElement.dataset.board=b;else delete document.documentElement.dataset.board};
 const animOn=()=>S.cfg.anim!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 function parseBoard(fen){const m=new Map();fen.split(' ')[0].split('/').forEach((row,r)=>{let f=0;for(const c of row){if(/\d/.test(c)){f+=+c;continue}m.set(FILES[f]+(8-r),(c===c.toUpperCase()?'w':'b')+c.toLowerCase());f++}});return m}
 const sqXY=(sq,flip)=>{const F=FILES.indexOf(sq[0]),R=8-+sq[1];return flip?[7-F,7-R]:[F,R]};
@@ -331,7 +332,7 @@ VIEWS.painel=function(){
  </div>
  <div class="card" style="padding:0"><div class="card-h" style="padding:16px 18px 0"><h3>Partidas recentes</h3><a href="#partidas" class="sm">Ver todas</a></div>${gameRows(G.slice(0,6))}</div>`;
 };
-AFTER.painel=()=>{const el=$('#chR');if(!el)return;const G=myGames();const mc=S.ui.cls||mainClass(G);const GC=G.filter(g=>g.cls===mc&&g.elo).reverse();if(GC.length<2){el.innerHTML='<p class="mut sm">Poucas partidas neste ritmo.</p>';return}
+AFTER.painel=()=>{if(S.user&&!S.cfg.coachIntro&&LAL.coachIntro)setTimeout(()=>{if(S.route.v==='painel')LAL.coachIntro()},700);const el=$('#chR');if(!el)return;const G=myGames();const mc=S.ui.cls||mainClass(G);const GC=G.filter(g=>g.cls===mc&&g.elo).reverse();if(GC.length<2){el.innerHTML='<p class="mut sm">Poucas partidas neste ritmo.</p>';return}
  const t0=GC[0].ts,t1=GC[GC.length-1].ts,xt=[0,.25,.5,.75,1].map(f=>({x:t0+(t1-t0)*f,l:fdate(t0+(t1-t0)*f).slice(0,5)}));
  lineChart(el,[{pts:GC.map(g=>({x:g.ts,y:g.elo})),color:'#4c6fff',fill:true}],{xt,aria:'Evolução do rating'})};
 
@@ -383,7 +384,7 @@ function postSummary(g,a){
  h+=it('b','★','Lição principal',esc(lesson));
  const nP=LAL.gamePuzzles?LAL.gamePuzzles(g).length:0;
  return `<div class="card"><div class="card-h"><h3>Resumo da partida</h3></div><div class="sum">${h}</div>
- ${nP?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn pri sm" data-train-game="${keyOf(g.key)}">${ico('target')}Treinar ${nP} ${nP>1?'posições':'posição'} desta partida</button>${topTag?`<a class="btn sm" href="#treino" data-tema="${topTag}" data-tsub="livre">Mais exercícios: ${esc(TAGS[topTag].n.toLowerCase())}</a>`:''}</div>`:''}</div>`;
+ ${nP?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${LAL.guidedCount&&LAL.guidedCount(g)?`<button class="btn pri sm" data-guided="${keyOf(g.key)}">${ico('target')}Review guiado</button>`:''}<button class="btn sm" data-train-game="${keyOf(g.key)}">${ico('target')}Treinar ${nP} ${nP>1?'posições':'posição'} desta partida</button>${topTag?`<a class="btn sm" href="#treino" data-tema="${topTag}" data-tsub="livre">Mais exercícios: ${esc(TAGS[topTag].n.toLowerCase())}</a>`:''}</div>`:''}</div>`;
 }
 LAL.postSummary=postSummary;
 
@@ -484,6 +485,7 @@ document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,sele
 
 /* ================= eventos globais ================= */
 document.addEventListener('click',e=>{
+ const gd=e.target.closest('[data-guided]');if(gd){const g=byKey.get(gd.dataset.guided);if(g&&LAL.startGuided&&LAL.startGuided(g))go('treino');else toast('Esta partida não tem momentos decisivos para revisar.');return}
  const tg=e.target.closest('[data-train-game]');if(tg){const g=byKey.get(tg.dataset.trainGame);if(g&&LAL.startGameSession){LAL.startGameSession(g);go('treino')}return}
  const t=e.target.closest('[data-tema]');if(t){S.ui.tema=t.dataset.tema;if(t.dataset.tsub)S.ui.tsub=t.dataset.tsub;else if(t.closest('#main'))S.ui.tsub='livre';LAL.resetTrainer&&LAL.resetTrainer();if(t.tagName==='BUTTON'){render();return}}
  else{const ts=e.target.closest('[data-tsub]');if(ts){S.ui.tsub=ts.dataset.tsub;LAL.resetTrainer&&LAL.resetTrainer();if(ts.tagName==='BUTTON'){render();return}}}

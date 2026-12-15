@@ -282,6 +282,11 @@ LAL.openCfg=function(){
  <div class="grid g2"><div><label class="lb" for="cM">Buscar partidas de</label>${sel('cM',c.months,[[3,'3 meses'],[6,'6 meses'],[12,'12 meses'],[999,'Todo o histórico']])}</div><div><label class="lb" for="cL">Analisar automaticamente</label>${sel('cL',c.limit,[[50,'50 mais recentes'],[100,'100 mais recentes'],[200,'200 mais recentes'],[9999,'Todas']])}</div></div>
  <div><label class="lb" for="cD">Profundidade do motor</label>${sel('cD',c.depth,[[10,'Rápida (10)'],[12,'Normal (12)'],[14,'Profunda (14)'],[16,'Muito profunda (16)']])}<p class="sm mut" style="margin-top:6px">${esc(ENGINE_NAME)} · ${LAL.poolSize()} motor${LAL.poolSize()>1?'es':''} em paralelo neste aparelho. Partidas analisadas com outra versão do motor ou profundidade menor são reanalisadas automaticamente${old?` (${old} na fila)`:''}.</p></div>
  <div><label class="lb">Tema</label><div class="seg" role="radiogroup">${[['auto','Automático'],['light','Claro'],['dark','Escuro']].map(([k,n])=>`<button type="button" role="radio" data-theme-set="${k}" aria-checked="${LAL.theme()===k}" aria-selected="${LAL.theme()===k}">${n}</button>`).join('')}</div></div>
+ <fieldset class="cfgx"><legend class="lb">Experiência</legend>
+ <label class="tg"><input type="checkbox" id="cCo"${c.coach!==false?' checked':''}> Mensagens do treinador (Galope)</label>
+ <label class="tg"><input type="checkbox" id="cAn"${c.anim!=='off'?' checked':''}> Animações do tabuleiro${matchMedia('(prefers-reduced-motion: reduce)').matches?' <span class="sm faint">(o aparelho pede movimento reduzido: ficam desligadas)</span>':''}</label>
+ <div><label class="lb" for="cBo">Cores do tabuleiro</label>${sel('cBo',c.board||'',[['','Azul-acinzentado'],['areia','Areia'],['mar','Verde-mar']])}</div>
+ <button class="lnk sm" type="button" id="cCi">Ver a apresentação do treinador de novo</button></fieldset>
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="cS">${ico('refresh')}Atualizar agora</button><button class="btn" type="button" id="cR">Reanalisar tudo</button>${LAL.canInstall()?`<button class="btn" type="button" data-act="install">${ico('down')}Instalar o app</button>`:''}</div>
  <p class="sm mut" style="margin:0">${nU} partidas de @${esc(S.user)} · ${nA} analisadas${S.lastSync?` · última sincronização ${fdate(S.lastSync)} ${new Date(S.lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`:''}</p>
  <details><summary>Importar PGN (quando não houver acesso à API)</summary><div style="display:grid;gap:8px;margin-top:10px"><textarea class="f" id="cP" placeholder="Cole aqui um ou mais PGNs"></textarea><input type="file" id="cF" accept=".pgn,.txt" multiple><button class="btn" type="button" id="cPb">Importar</button></div></details>
@@ -293,13 +298,14 @@ LAL.openCfg=function(){
  d.querySelectorAll('[data-theme-set]').forEach(b=>b.onclick=()=>{LAL.setTheme(b.dataset.themeSet);d.querySelectorAll('[data-theme-set]').forEach(x=>{x.setAttribute('aria-checked',x===b);x.setAttribute('aria-selected',x===b)})});
  $('#cUb').onclick=async()=>{const u=$('#cU').value.trim().toLowerCase();if(/^[\w-]{2,30}$/.test(u)&&u!==S.user){d.close();await LAL.setUser(u)}};
  $('#cS').onclick=()=>{d.close();LAL.sync(true)};
+ $('#cCi').onclick=()=>{d.close();S.cfg.coachIntro=0;S.cfg.coach=true;setTimeout(()=>LAL.coachIntro(),50)};
  $('#cR').onclick=async()=>{saveCfg();LAL.stopQueue();const ks=myGames().map(g=>g.key);ks.forEach(k=>S.ana.delete(k));LAL.Q.failed.clear();try{await LAL.delMany('ana',ks)}catch(e){LAL.storageErr(e)}d.close();toast('Reanalisando todas as partidas deste usuário.');render();LAL.runQueue()};
  $('#cPb').onclick=async()=>{let t=$('#cP').value;for(const f of $('#cF').files)t+='\n\n'+await f.text();const n=await importPGN(t);d.close();toast(n?`${n} partida(s) importada(s).`:'Nenhuma partida nova deste usuário encontrada no texto.');render();LAL.runQueue()};
  $('#cXu').onclick=async()=>{if(!confirm(`Apagar partidas, análises e treino de @${S.user} neste aparelho?`))return;LAL.stopQueue();const ks=myGames().map(g=>g.key);try{await LAL.delMany('games',ks);await LAL.delMany('ana',ks);await LAL.delMany('kv',['train','tlog','log','months','profile','profAt','stats','lastSync','acad','sess','lossrev','cycle'].map(k=>k+':'+S.user));await kv('user','')}catch(e){LAL.storageErr(e)}location.hash='';location.reload()};
  $('#cX').onclick=async()=>{if(!confirm('Apagar todos os dados deste app neste aparelho?'))return;LAL.stopQueue();try{await LAL.clearAll()}catch(e){}location.hash='';location.reload()};
  d.onclose=()=>{if(d.returnValue==='ok'){const ch=saveCfg();if(ch.months)LAL.sync(true);else LAL.runQueue();render()}};
 };
-function saveCfg(){const old={...S.cfg};S.cfg={months:+$('#cM').value,limit:+$('#cL').value,depth:+$('#cD').value};kv('cfg',S.cfg);return{months:old.months!==S.cfg.months}}
+function saveCfg(){const old={...S.cfg};S.cfg={...S.cfg,months:+$('#cM').value,limit:+$('#cL').value,depth:+$('#cD').value,coach:$('#cCo').checked,anim:$('#cAn').checked?'on':'off',board:$('#cBo').value};kv('cfg',S.cfg);LAL.applyBoard();return{months:old.months!==S.cfg.months}}
 async function importPGN(txt){const blocks=txt.replace(/\r/g,'').split(/\n\s*\n(?=\[)/).map(s=>s.trim()).filter(s=>s.startsWith('['));const batch=[];for(const b of blocks){const r=LAL.recFromPGN(b,S.user);if(r&&!S.games.has(r.key)&&LAL.parseGame(b))batch.push([r.key,r])}try{await LAL.putMany('games',batch)}catch(e){LAL.storageErr(e)}batch.forEach(([k,r])=>{S.games.set(k,r);byKey.set(keyOf(k),r)});return batch.length}
 
 /* ================= usuário ================= */
@@ -343,7 +349,7 @@ window.addEventListener('offline',()=>{S.offline=true;LAL.setStatus('err','Sem i
 (async()=>{
  await LAL.openDB();
  const K=await LAL.migrate();
- S.cfg={...S.cfg,...(K.cfg||{})};S.user=K.user||'';
+ S.cfg={...S.cfg,...(K.cfg||{})};S.user=K.user||'';LAL.applyBoard();
  for(const [k,v] of await LAL.getAll('games')){if(!v||!v.key)continue;S.games.set(k,v);byKey.set(keyOf(k),v)}
  for(const [k,v] of await LAL.getAll('ana'))S.ana.set(k,v);
  if(S.user)await loadUser(K);

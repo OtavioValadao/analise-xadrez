@@ -192,7 +192,8 @@ function mascot(mood='explica',size=56,label){
 }
 /* balão do treinador: aparece nos momentos relevantes e pode ser desativado */
 function coach(mood,text,o={}){
- if(S.cfg.coach===false&&!o.force)return o.fallback!=null?o.fallback:`<div class="coach-off">${esc(text)}</div>`;
+ /* mensagens desativadas: some o mascote; mensagens essenciais (force) continuam como texto simples */
+ if(S.cfg.coach===false){if(!o.force&&o.fallback!=null)return o.fallback;return `<div class="coach-off" role="note">${o.title?`<b>${esc(o.title)}</b> `:''}${o.html?text:esc(text)}${o.actions||''}</div>`}
  return `<div class="coach${o.cls?' '+o.cls:''}" role="note"><div class="coach-a">${mascot(mood,o.size||52)}</div><div class="coach-b">${o.title?`<b>${esc(o.title)}</b>`:''}<p>${o.html?text:esc(text)}</p>${o.actions||''}</div></div>`;
 }
 const SAY={
@@ -201,5 +202,20 @@ const SAY={
  derrota:['Derrotas ensinam mais do que vitórias. Vamos ver o que decidiu esta partida.','Vamos revisar juntos. Em poucos minutos você vai entender o que mudou o jogo.'],
  oportunidade:['Olha só: aqui havia uma chance de ganhar material.','Percebe? Nesta posição existia um golpe tático.']};
 const pick=k=>{const L=SAY[k];return L[Math.floor(Math.random()*L.length)]};
-Object.assign(LAL,{mascot,coach,coachSay:pick});
+/* apresentação curta do treinador (uma vez por aparelho), com opção de pular ou desativar */
+function coachIntro(){
+ if(S.cfg.coachIntro||S.cfg.coach===false)return;const d=document.getElementById('dlg');if(!d||d.open)return;
+ const steps=[['apresenta','Oi! Eu sou o Galope, o treinador do Lance a Lance.','Vou aparecer nos momentos importantes: quando um lance mudou a partida, quando há algo para treinar e quando você evoluir.'],
+  ['explica','Eu explico em palavras, não em códigos.','Em vez de casas e números do motor, conto o que aconteceu, por que importou e qual era a ideia. Os detalhes técnicos ficam guardados para quem quiser.'],
+  ['comemora','O treino nasce das suas partidas.','Escolho as posições pelo seu diagnóstico e digo, a cada dia, por que estamos treinando aquilo.']];
+ let i=0;const done=off=>{S.cfg.coachIntro=1;if(off)S.cfg.coach=false;LAL.kv('cfg',S.cfg);d.close();if(off){LAL.toast('Mensagens do treinador desativadas. Dá para reativar nas configurações.');LAL.render()}};
+ const draw=()=>{const [m,t,x]=steps[i];d.innerHTML=`<div class="in cintro"><div class="cintro-m">${mascot(m,88,'Galope, o treinador')}</div><h2>${esc(t)}</h2><p class="mut">${esc(x)}</p>
+  <div class="cintro-dots" aria-hidden="true">${steps.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>
+  <div class="cintro-b"><button class="btn ghost" data-ci="off">Não mostrar mensagens</button><span style="flex:1"></span><button class="btn ghost" data-ci="skip">Pular</button><button class="btn pri" data-ci="next">${i<steps.length-1?'Próximo':'Começar'}</button></div></div>`;
+  d.querySelector('[data-ci=next]').focus()};
+ d.onclick=e=>{const b=e.target.closest('[data-ci]');if(!b)return;const k=b.dataset.ci;if(k==='next'){if(i<steps.length-1){i++;draw()}else done(false)}else done(k==='off')};
+ d.onclose=()=>{d.onclick=null;if(!S.cfg.coachIntro){S.cfg.coachIntro=1;LAL.kv('cfg',S.cfg)}};
+ draw();d.showModal();
+}
+Object.assign(LAL,{mascot,coach,coachSay:pick,coachIntro});
 }
