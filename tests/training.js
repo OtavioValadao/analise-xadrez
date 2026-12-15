@@ -38,7 +38,11 @@ const ok=reporter('training');
  await p.click('[data-tr=next]');await sleep(400);
 
  /* dica + acerto */
- await toMove();s=await TRs(p);await p.click('[data-tr=hint]');await sleep(100);const h1=await p.textContent('#tq');
+ await toMove();s=await TRs(p);
+ await p.click(`${T} [data-sq=${s.bu.slice(0,2)}]`);await p.click(`${T} [data-sq=${s.bu.slice(0,2)}]`);await sleep(80);const cu0=await p.$$eval(`${T} .cu`,a=>a.length);
+ await p.focus(`${T} .cb`);await p.keyboard.press('ArrowLeft');await sleep(80);const cu1=await p.$$eval(`${T} .cu`,a=>a.length);
+ ok('toque/clique não deixa o cursor tracejado; o teclado mostra o cursor',cu0===0&&cu1===1,JSON.stringify({cu0,cu1}));
+ await p.click('[data-tr=hint]');await sleep(100);const h1=await p.textContent('#tq');
  ok('dica em palavras, sem casas',!!h1.trim()&&!/\b[a-h][1-8]\b/.test(h1),h1.trim().slice(0,120));
  const lad=[await p.textContent('#tctl .help .btn')];await p.click('[data-tr=hint]');await sleep(100);lad.push(await p.textContent('#tctl .help .btn'));
  ok('ajuda progressiva: Pista → Outra pista → Ver solução, com a etapa indicada',/Outra pista/.test(lad[0])&&/Ver solução/.test(lad[1])&&!!(await p.$('#tctl [data-tr=show]'))&&await p.$$eval('#tctl .help-d i.on',a=>a.length)===2,lad.join(' → '));
@@ -47,9 +51,9 @@ const ok=reporter('training');
  await p.click('[data-tr=next]');await sleep(400);
 
  /* segunda tentativa: erra (lance da partida), acerta depois */
- await toMove();s=await TRs(p);await playSq(p,T,s.u);await idle(p);await sleep(1000);const st2=await TRs(p);
+ await toMove();s=await TRs(p);await playSq(p,T,s.u);await idle(p);const xb=await p.$$eval(`${T} .bdg.no`,a=>a.length);await sleep(1000);const st2=await TRs(p);
  ok('primeiro erro: nova tentativa sem revelar a solução',st2.stage==='move'&&st2.tries===1&&!(await p.textContent('#tq')).includes(s.best));
- ok('mesa: lance errado marcado com ✕ no tabuleiro',await p.$$eval(`${T} .bdg.no`,a=>a.length)>=1);
+ ok('mesa: lance errado marcado com ✕ no tabuleiro e, ao voltar, sem marcas extras',xb>=1&&await p.$$eval(`${T} .bdg,${T} .cb-ov .ar`,a=>a.length)===0);
  await playSq(p,T,s.bu);await idle(p);await sleep(300);ok('acerto na segunda tentativa registrado como "second"',(await TRs(p)).res.k==='second');
  await p.click('[data-tr=next]');await sleep(400);
 
