@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Análise das minhas partidas</title>
+<meta name="claude:search" content="Ferramenta de análise de partidas de xadrez em português: busca as partidas de um usuário pela API pública (ou importa arquivos PGN), roda o motor Stockfish no navegador e mostra padrões de erro, desempenho na abertura, no meio-jogo e no final, mates perdidos ou mais lentos e um plano de treino por faixa de rating. Painel com tabuleiros dos momentos críticos, gráfico de rating e tabela de progresso mensal. Parecido com um caderno de treinador ou um relatório de revisão de partidas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday training tool: a coach's notebook, calm and exact
+   IDEA the scoresheet a coach marks up after a tournament: board diagrams, red marks on the bad moves, blue on the right ones
+   PICTURE the critical-moment boards with played (red) and best (blue) arrows, plus the rating curve
+   COLOUR white ground, ink black, walnut/maple board, red for errors, blue for best moves; night #141311
+   TYPE Archivo wide 800 for titles + Inter for text
+   LAYOUT walnut header band with import; tabs; content grids of 2–3 columns on laptop, one column on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141311);--ink:light-dark(#16140f,#efebe4);--mut:light-dark(#5f5a52,#aaa398);--pan:light-dark(#f4f1ec,#1e1c19);--line:light-dark(#dcd6cc,#35312b);--wal:light-dark(#5b3a24,#2a1d14);--lt:#ead5b0;--dk:#a8774f;--red:light-dark(#c8321f,#ff6a55);--blue:light-dark(#2058c9,#6f9dff);--ok:light-dark(#2f7a3e,#6fcf86);--warn:light-dark(#b8740d,#f0b44c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px);text-wrap:balance}
+h2{font-size:clamp(22px,3vw,28px);margin-bottom:12px}
+h3{font-size:18px;margin-bottom:6px}
+p{margin:0 0 10px}
+a{color:var(--blue)}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--wal);color:#f7efe2}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+header p{color:#e6d6bf;max-width:60ch}
+.imp{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:16px;display:grid;gap:12px}
+.imp label{font-size:14px;color:#e6d6bf;display:block;margin-bottom:4px}
+input,select,textarea{font:16px Inter,sans-serif;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+header input,header select,header textarea{background:#fffaf2;color:#16140f;border-color:#c9b494}
+textarea{min-height:64px;resize:vertical}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+header button{background:#fffaf2;color:#16140f;border-color:#c9b494}
+header button.pri{background:#e0482f;border-color:#e0482f;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row>*{flex:1 1 140px}
+.row>button{flex:0 0 auto}
+.drop{border:2px dashed #c9b494;border-radius:8px;padding:14px;text-align:center;color:#e6d6bf;font-size:14px}
+.fbtn{display:inline-block;margin-left:6px;padding:8px 14px;border-radius:8px;background:#fffaf2;color:#16140f;font-weight:600;cursor:pointer}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+#file:focus-visible+.fbtn,.fbtn:focus-within{outline:3px solid var(--blue)}
+.drop.on{background:rgba(255,255,255,.12)}
+.links{font-size:14px;display:flex;flex-wrap:wrap;gap:6px 12px}
+.links a{color:#ffd9a0;white-space:nowrap}
+.status{font-size:14px;color:#e6d6bf;min-height:1.5em}
+.bar{height:8px;background:rgba(255,255,255,.18);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:#ffb08c;width:0}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:0 max(5vw,16px)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.tabs button{border:0;border-radius:0;background:none;border-bottom:3px solid transparent;white-space:nowrap;color:var(--mut);flex:none}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-bottom:24px}
+.kpi{background:var(--pan);border-radius:10px;padding:14px 16px}
+.kpi b{display:block;font:800 clamp(26px,3.4vw,36px)/1.1 Archivo,Inter,sans-serif;font-stretch:112%;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mut)}
+.kpi em{font-style:normal;font-size:13px;font-weight:600}
+.up{color:var(--ok)}.down{color:var(--red)}
+.g2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--pan);border-radius:10px;padding:16px}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--pan);stroke-width:4px}
+.hb{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 4.5em;gap:8px 12px;align-items:center;font-size:15px;margin:6px 0}
+.hb .t{height:14px;background:var(--line);border-radius:3px;overflow:hidden}
+.hb .t i{display:block;height:100%;background:var(--red)}
+.hb .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mut{color:var(--mut)}.small{font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px}
+.chip{min-height:36px;padding:0 12px;border-radius:18px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red);margin:2px 4px 2px 0;white-space:nowrap}
+.moments{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.mo{background:var(--pan);border-radius:10px;padding:12px;font-size:14px}
+.mo h4{margin:8px 0 4px;font-size:15px}
+.bd{position:relative;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);border-radius:4px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.2)}
+.bd>div{display:grid;place-items:center;font-size:clamp(18px,3.4vw,26px);line-height:1;position:relative}
+.bd .l{background:var(--lt)}.bd .d{background:var(--dk)}
+.bd .w{color:#fff;text-shadow:0 0 1px #000,0 0 1px #000,0 1px 1px #000}.bd .b{color:#1a1410;text-shadow:0 0 1px #fff4}
+.bd svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.played{color:var(--red);font-weight:700}.best{color:var(--blue);font-weight:700}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--ink)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--pan)}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:16px 0;border-top:1px solid var(--line)}
+.step input{width:24px;height:24px;margin:4px 10px;accent-color:var(--red)}
+.step ul{margin:6px 0;padding-left:20px}
+.step.done h3{text-decoration:line-through;color:var(--mut)}
+.metric{font-size:14px;background:var(--pan);border-radius:6px;padding:6px 10px;display:inline-block}
+.empty{padding:40px 0;max-width:62ch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:6px 0}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.note{font-size:14px;color:var(--mut);margin-top:24px}
+@media(max-width:900px){header .wrap,.g2{grid-template-columns:minmax(0,1fr)}.g3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.hb{grid-template-columns:minmax(0,9em) minmax(0,1fr) 4em;font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div>
+   <h1>Análise das minhas partidas</h1>
+   <p style="margin-top:14px">Digite seu usuário: o site busca suas partidas sozinho e, a cada vez que você abre, baixa as novas. O motor Stockfish analisa cada lance aqui mesmo, no navegador, e o site mostra onde você mais perde pontos: padrões de erro, abertura, meio-jogo e final, e mates que você deixou passar ou demorou a dar. O plano de treino segue o seu rating e acompanha a evolução mês a mês.</p>
+   <p class="small">Os dados vêm da API pública de partidas. Este site não tem ligação com o site de xadrez.</p>
+  </div>
+  <div class="imp">
+   <div class="row">
+    <div><label for="user">Seu usuário</label><input id="user" autocomplete="off" placeholder="ex.: seu_usuario"></div>
+    <div style="flex:0 1 150px"><label for="months">Período</label><select id="months"><option value="3">3 meses</option><option value="6" selected>6 meses</option><option value="12">12 meses</option><option value="999">Tudo</option></select></div>
+    <button id="fetch" class="pri" type="button">Buscar e analisar</button>
+   </div>
+   <details id="manual"><summary class="small" style="cursor:pointer;color:#e6d6bf">Importar arquivos PGN manualmente</summary><div style="display:grid;gap:12px;margin-top:10px">
+   <div>
+    <label>Baixe os meses (cada link baixa um arquivo .pgn)</label>
+    <div class="links" id="links"><span>Digite o usuário para ver os links dos últimos 12 meses.</span></div>
+   </div>
+   <div>
+    <label for="file">Solte os arquivos aqui, ou cole o PGN</label>
+    <div class="drop" id="drop">Arraste arquivos .pgn para cá ou <label for="file" class="fbtn">escolha arquivos</label><input id="file" type="file" accept=".pgn,.txt" multiple class="vh"></div>
+    <textarea id="paste" placeholder="[Event &quot;Live Chess&quot;] ..." style="margin-top:8px" aria-label="Colar PGN"></textarea>
+    <div class="row" style="margin-top:8px"><button id="addPaste" type="button">Importar texto colado</button></div>
+   </div></div></details>
+   <div class="row">
+    <div><label for="qty">Analisar</label><select id="qty"><option value="10">10 partidas mais recentes</option><option value="25" selected>25 partidas mais recentes</option><option value="50">50 partidas mais recentes</option><option value="9999">Todas as pendentes</option></select></div>
+    <div><label for="depth">Profundidade</label><select id="depth"><option value="10">Rápida (prof. 10)</option><option value="12" selected>Normal (prof. 12)</option><option value="14">Profunda (prof. 14)</option></select></div>
+    <button id="go" type="button">Analisar pendentes</button>
+    <button id="stop" type="button" hidden>Parar</button>
+   </div>
+   <div class="bar"><i id="prog"></i></div>
+   <div class="status" id="status" aria-live="polite">Nenhuma partida importada ainda.</div>
+  </div>
+ </div>
+</header>
+<nav class="tabs" aria-label="Seções"><div class="wrap" id="tabs" role="tablist"></div></nav>
+<main class="band"><div class="wrap" id="view"></div></main>
+<script src="chess.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>n==null||isNaN(n)?'–':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const VAL={p:0,n:3,b:3,r:5,q:9,k:0};
+const PH={o:'Abertura',m:'Meio-jogo',e:'Final'};
+const CLS={b:'Erro grave',m:'Erro',i:'Imprecisão'};
+const LS='xadrez-analise-v1',LSP='xadrez-pendentes-v1';
+const S={user:'',games:{},plan:{},fetched:{},tab:'resumo',tagSel:'all',open:null};
+let pending=[],busy=false,cancel=false,engine=null,DB=null,UID=null;
+
+const TAGS={
+ deixou_peca:{n:'Peça deixada sem defesa',d:'Depois do seu lance, a melhor resposta do adversário captura uma peça sua.',como:['Antes de soltar a peça, pergunte: “o que fica desprotegido depois deste lance?”','Confira cada peça sua atacada e quantas vezes ela está defendida.','10 min por dia de exercícios de “peça pendurada” e de contagem de atacantes e defensores.']},
+ tatica_perdida:{n:'Lance forçado que passou',d:'O melhor lance era um xeque ou uma captura, e você jogou outra coisa perdendo vantagem.',como:['Em cada lance, liste primeiro xeques, capturas e ameaças, nos dois lados.','20 min por dia de táticas por tema: garfo, cravada, espeto, ataque descoberto, desvio.','Ao revisar, refaça a posição dos momentos abaixo sem olhar a resposta.']},
+ mate_permitido:{n:'Permitiu mate',d:'Depois do seu lance, o adversário passou a ter um mate forçado.',como:['Antes de cada lance, olhe todos os xeques que o adversário pode dar.','Mantenha o rei protegido: evite abrir os peões do roque sem motivo.','Estude padrões de mate defensivos: casa de fuga (luft), mate de corredor.']},
+ mate_perdido:{n:'Mate perdido',d:'Havia mate forçado em até 6 lances e você jogou um lance que deixou o mate escapar.',como:['Quando o rei adversário estiver exposto, procure primeiro os xeques.','Resolva 10 problemas de mate em 2 e em 3 por dia.','Aprenda os padrões: corredor, sufocado, Anastasia, árabe, dama e bispo.']},
+ mate_lento:{n:'Mate mais lento',d:'Você manteve o mate, mas escolheu um caminho mais longo que o mais curto possível.',como:['Antes de dar o xeque, compare as opções: qual fecha a rede mais rápido?','Treine finalizações: mate em 2 e 3 exigem achar o caminho mais curto.','Em partidas rápidas, o mate curto economiza tempo e evita contragolpes.']},
+ pressa:{n:'Lance rápido demais',d:'Erro feito em poucos segundos, quando ainda havia tempo no relógio.',como:['Regra pessoal: se há captura ou xeque possível, gaste pelo menos 5 a 10 segundos.','Em posições tensas, faça a verificação de segurança antes de mover.','Prefira ritmos com incremento (por exemplo 10+5) enquanto ajusta o hábito.']},
+ apuro_tempo:{n:'Erro com pouco tempo',d:'Erro com menos de 10% do tempo inicial no relógio.',como:['Gaste menos tempo na abertura: use um repertório que você conhece.','Meta de relógio: ter pelo menos 40% do tempo ao chegar ao lance 20.','Jogue algumas partidas em ritmo mais lento para treinar o cálculo sem pressa.']},
+ vitoria_escapou:{n:'Vantagem ganha que escapou',d:'Você chegou a ter mais de 90% de chance de vencer e não venceu.',como:['Com vantagem, troque peças (não peões) e simplifique.','Antes de cada lance numa posição ganha, verifique as ameaças do adversário.','Estude finais básicos para converter: rei e peão, torre contra peões.']},
+ sem_roque:{n:'Rei no centro',d:'Você não rocou nos primeiros 15 lances com as damas ainda no tabuleiro.',como:['Na abertura: desenvolva cavalos e bispos e roque até o lance 10.','Evite mover a mesma peça duas vezes antes de completar o desenvolvimento.','Revise as aberturas da aba Fases em que isso mais aconteceu.']}
+};
+const BANDS=[
+ {max:800,nome:'até 800',meta:800,foco:['Não deixar peças desprotegidas: antes de cada lance, conferir o que o adversário ataca.','Mates básicos: dama e rei contra rei, torre e rei contra rei.','Abertura por princípios: centro, cavalos e bispos para fora, roque até o lance 10.']},
+ {max:1200,nome:'800 a 1200',meta:1200,foco:['Táticas básicas todo dia, 20 minutos: garfo, cravada, espeto, ataque descoberto.','Verificação de xeques, capturas e ameaças antes de cada lance, dos dois lados.','Mates em 1 e em 2; mate com torre.']},
+ {max:1600,nome:'1200 a 1600',meta:1600,foco:['Calcular 2 a 3 lances nas posições com capturas e xeques.','Finais essenciais: oposição, regra do quadrado, posições de Lucena e Philidor.','Repertório pequeno: uma defesa contra 1.e4 e uma contra 1.d4, revisando onde você errou cedo.','Gestão do relógio: guardar tempo para o meio-jogo.']},
+ {max:2000,nome:'1600 a 2000',meta:2000,foco:['Planos de meio-jogo a partir da estrutura de peões.','Finais de torre e de peças menores.','Profilaxia: antes de jogar, perguntar o que o adversário quer fazer.']},
+ {max:1e9,nome:'acima de 2000',meta:null,foco:['Preparação de aberturas com análise própria.','Cálculo longo com visualização (exercícios de olhos fechados).','Revisão profunda das derrotas com o motor só no fim.']}
+];
+
+/* ---------- storage ---------- */
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({user:S.user,games:S.games,plan:S.plan,fetched:S.fetched}))}catch(e){}}
+function savePend(){try{localStorage.setItem(LSP,JSON.stringify(pending.map(g=>g.raw)))}catch(e){}}
+function keyOf(id){let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))|0;return 'g'+(h>>>0).toString(36)+id.replace(/\D/g,'').slice(-12)}
+async function saveDoc(k,obj){if(!DB)return;try{await DB.collection('data/users/'+UID).doc(k).set(JSON.parse(JSON.stringify(obj)))}catch(e){console.warn(e)}}
+function saveMeta(){saveLocal();saveDoc('meta',{kind:'meta',user:S.user,plan:S.plan,fetched:S.fetched})}
+try{const o=JSON.parse(localStorage.getItem(LS)||'null');if(o){S.user=o.user||'';S.games=o.games||{};S.plan=o.plan||{};S.fetched=o.fetched||{}}}catch(e){}
+try{const r=JSON.parse(localStorage.getItem(LSP)||'[]');for(const t of r){const g=parseGame(t);if(g&&!S.games[g.id])pending.push(g)}}catch(e){}
+
+/* ---------- PGN ---------- */
+function splitPGN(txt){return txt.replace(/\r/g,'').split(/\n\s*\n(?=\[)/).map(s=>s.trim()).filter(s=>s.startsWith('['))}
+function material(ch){let m=0,q=0;for(const row of ch.board())for(const p of row)if(p){m+=VAL[p.type];if(p.type==='q')q++}return{m,q}}
+function phaseOf(ch,full){const {m,q}=material(ch);if(m<=26||(q===0&&m<=34))return 'e';if(full<=12)return 'o';return 'm'}
+function parseTC(tc){if(!tc||tc==='-'||tc.includes('/'))return{base:null,inc:0,cls:'daily'};const [b,i]=tc.split('+').map(Number);const t=b+40*(i||0);return{base:b,inc:i||0,cls:t<180?'bullet':t<600?'blitz':'rapid'}}
+function parseGame(raw){
+ const H={};raw.replace(/^\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]\s*$/gm,(_,k,v)=>{H[k]=v;return''});
+ if(H.Variant&&!/standard/i.test(H.Variant))return null;
+ const body=raw.replace(/^\[.*\]\s*$/gm,'').trim();
+ const ch=new Chess();if(H.SetUp==='1'&&H.FEN&&!ch.load(H.FEN))return null;
+ const toks=body.replace(/\([^()]*\)/g,' ').match(/\{[^}]*\}|[^\s{}]+/g)||[];
+ const plies=[];const tc=parseTC(H.TimeControl);
+ for(let t of toks){
+  if(t[0]==='{'){const m=/%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(t);if(m&&plies.length)plies[plies.length-1].clk=+m[1]*3600+ +m[2]*60+ +m[3];continue}
+  t=t.replace(/^\d+\.+/,'').replace(/[!?]+$/,'');if(!t||/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t)||/^\$\d+$/.test(t))continue;
+  const fen=ch.fen(),full=+fen.split(' ')[5],ph=phaseOf(ch,full);
+  const mv=ch.move(t,{sloppy:true});if(!mv)return null;
+  plies.push({fen,san:mv.san,u:mv.from+mv.to+(mv.promotion||''),c:mv.color,full,ph,flags:mv.flags});
+ }
+ if(plies.length<6)return null;
+ const id=H.Link||[H.White,H.Black,H.UTCDate||H.Date,H.UTCTime||H.StartTime||'',plies.length].join('|');
+ const d=(H.UTCDate||H.Date||'').replace(/\./g,'-'),tm=H.UTCTime||'12:00:00';
+ const ts=Date.parse(d+'T'+tm+'Z')||0;
+ const opening=H.ECOUrl?decodeURIComponent(H.ECOUrl.split('/').pop()).split('-').reduce((a,w)=>a.stop||/^\d/.test(w)?(a.stop=1,a):(a.w.push(w),a),{w:[]}).w.join(' '):(H.Opening||H.ECO||'Desconhecida');
+ return{id,raw,H,plies,final:ch.fen(),mate:ch.in_checkmate(),tc,ts,opening};
+}
+
+/* ---------- engine ---------- */
+class Engine{
+ constructor(){
+  const src=document.getElementById('sf-src');
+  if(src)this.w=new Worker(URL.createObjectURL(new Blob([src.textContent],{type:'text/javascript'})));
+  else try{this.w=new Worker('stockfish.js')}catch(e){this.w=new Worker(URL.createObjectURL(new Blob(['importScripts('+JSON.stringify(new URL('stockfish.js',location.href).href)+')'],{type:'text/javascript'})))}
+  this.h=null;this.w.onmessage=e=>this.h&&this.h(String(e.data));
+  this.ready=new Promise(r=>{this.h=l=>{if(l.trim()==='readyok'){this.h=null;r()}}});
+  ['uci','setoption name Hash value 32','isready'].forEach(c=>this.w.postMessage(c));
+ }
+ go(fen,depth){return new Promise(res=>{let last={t:'cp',v:0};this.h=l=>{if(l.startsWith('info ')&&l.includes(' score ')&&!/bound/.test(l)){const m=/score (cp|mate) (-?\d+)/.exec(l);if(m)last={t:m[1],v:+m[2]}}else if(l.startsWith('bestmove')){this.h=null;const b=l.split(/\s+/)[1];res({...last,best:b&&b!=='(none)'?b:null})}};this.w.postMessage('position fen '+fen);this.w.postMessage('go depth '+depth+' movetime 4000')})}
+ stop(){this.w.postMessage('stop')}
+}
+async function evalPos(fen,depth){
+ const ch=new Chess(fen),s=fen.split(' ')[1]==='w'?1:-1;
+ if(ch.in_checkmate())return{cp:-10000*s,mate:null,end:'mate',best:null};
+ if(ch.game_over())return{cp:0,mate:null,end:'draw',best:null};
+ const r=await engine.go(fen,depth);
+ return r.t==='mate'?{cp:null,mate:r.v*s,best:r.best}:{cp:r.v*s,mate:null,best:r.best};
+}
+
+/* ---------- analysis ---------- */
+const wp=cp=>50+50*(2/(1+Math.exp(-0.00368208*Math.max(-4000,Math.min(4000,cp))))-1);
+const cpOf=e=>e.mate!=null?(e.mate>0?10000-e.mate*10:-10000-e.mate*10):e.cp;
+function uciSan(fen,u){if(!u)return null;const ch=new Chess(fen);const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});return m?m.san:null}
+function label(p){return p.full+(p.c==='w'?'. ':'... ')+p.san}
+function myColor(g,user){const u=user.toLowerCase();if((g.H.White||'').toLowerCase()===u)return 'w';if((g.H.Black||'').toLowerCase()===u)return 'b';return null}
+function analyse(g,E,me,depth){
+ const U=e=>me==='w'?e:{cp:e.cp==null?null:-e.cp,mate:e.mate==null?null:-e.mate,end:e.end,best:e.best};
+ const z=()=>({n:0,acc:0,b:0,m:0,i:0});
+ const res=g.H.Result,won=(res==='1-0'&&me==='w')||(res==='0-1'&&me==='b'),draw=res==='1/2-1/2';
+ const term=(g.H.Termination||'').replace(/^.*?\b(won|drawn|game abandoned)\b/i,'$1');
+ const S2={id:g.id,ts:g.ts,date:(g.H.UTCDate||g.H.Date||'').replace(/\./g,'-'),me,opp:me==='w'?g.H.Black:g.H.White,elo:+(me==='w'?g.H.WhiteElo:g.H.BlackElo)||null,oelo:+(me==='w'?g.H.BlackElo:g.H.WhiteElo)||null,res:won?'win':draw?'draw':'loss',term,tc:g.H.TimeControl||'',cls:g.tc.cls,opening:g.opening,eco:g.H.ECO||'',link:/^https:\/\//.test(g.H.Link||'')?g.H.Link:'',plies:g.plies.length,depth,phase:{o:z(),m:z(),e:z()},errs:[],mates:[],tags:{},mateCh:0,mateOk:0,acc:0,maxWp:0};
+ const last={w:g.tc.base,b:g.tc.base};let accSum=0,accN=0,castled=false;
+ const tag=(t,o)=>{S2.tags[t]=(S2.tags[t]||0)+1;o&&o.tags.push(t)};
+ g.plies.forEach((p,i)=>{
+  if(p.clk!=null){if(last[p.c]!=null)p.spent=Math.max(0,Math.round((last[p.c]-p.clk+g.tc.inc)*10)/10);last[p.c]=p.clk}
+  if(p.c!==me)return;
+  if(/[kq]/.test(p.flags)&&i<30)castled=true;
+  const b=U(E[i]),a=U(E[i+1]);const wb=wp(cpOf(b)),wa=wp(cpOf(a));S2.maxWp=Math.max(S2.maxWp,wb);
+  const drop=Math.max(0,wb-wa),acc=Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*drop)-3.1669));
+  const P=S2.phase[p.ph];P.n++;P.acc+=acc;accSum+=acc;accN++;
+  const cls=drop>=30?'b':drop>=20?'m':drop>=10?'i':null;if(cls)P[cls]++;
+  const bestSan=uciSan(p.fen,E[i].best);
+  const o={i,mv:label(p),san:p.san,best:bestSan,u:p.u,bu:E[i].best,cls,drop:Math.round(drop),ph:p.ph,fen:p.fen,clk:p.clk??null,spent:p.spent??null,wb:Math.round(wb),wa:Math.round(wa),tags:[]};
+  let keep=cls==='b'||cls==='m';
+  if(b.mate>0&&b.mate<=6){
+   S2.mateCh++;
+   if(a.end==='mate'||(a.mate>0&&a.mate<=b.mate-1))S2.mateOk++;
+   else{const kind=a.mate>0?'mate_lento':'mate_perdido';tag(kind,o);keep=true;S2.mates.push({i,mv:label(p),n:b.mate,kind,after:a.mate>0?a.mate:null,san:p.san,best:bestSan,u:p.u,bu:E[i].best,fen:p.fen,ph:p.ph})}
+  }
+  if(cls==='b'||cls==='m'){
+   if(a.mate<0&&!(b.mate<0))tag('mate_permitido',o);
+   const ob=E[i+1].best;if(ob){const nx=new Chess(g.plies[i+1]?g.plies[i+1].fen:g.final);const pc=nx.get(ob.slice(2,4));if(pc&&pc.color===me&&VAL[pc.type]>=3)tag('deixou_peca',o)}
+   if(bestSan&&bestSan!==p.san&&/[x+#]/.test(bestSan)&&!o.tags.some(t=>t.startsWith('mate')))tag('tatica_perdida',o);
+   const base=g.tc.base;
+   if(base&&p.spent!=null&&p.spent<(base>=600?5:base>=180?2.5:1)&&p.clk>base*.1)tag('pressa',o);
+   if(base&&p.clk!=null&&p.clk<Math.max(10,base*.1))tag('apuro_tempo',o);
+  }
+  if(keep)S2.errs.push(o);
+ });
+ if(S2.maxWp>=90&&S2.res!=='win')tag('vitoria_escapou');
+ if(!castled&&g.plies.length>=30){const q=material(new Chess(g.plies[29].fen)).q;if(q===2)tag('sem_roque')}
+ S2.acc=accN?accSum/accN:null;S2.maxWp=Math.round(S2.maxWp);
+ S2.errs.sort((x,y)=>y.drop-x.drop);S2.errs=S2.errs.slice(0,14);
+ return S2;
+}
+
+/* ---------- import ---------- */
+function setStatus(t){$('#status').textContent=t}
+function inferUser(gs){const c={};gs.forEach(g=>[g.H.White,g.H.Black].forEach(n=>{if(n)c[n.toLowerCase()]=(c[n.toLowerCase()]||0)+1}));let best='',n=0;for(const k in c)if(c[k]>n){n=c[k];best=k}return n>=Math.min(2,gs.length)?best:''}
+function importText(txt,quiet){
+ const blocks=splitPGN(txt);let add=0,skip=0,dup=0;const gs=[];
+ for(const b of blocks){const g=parseGame(b);if(!g){skip++;continue}gs.push(g)}
+ if(!S.user&&gs.length){S.user=inferUser(gs);$('#user').value=S.user;updLinks();saveMeta()}
+ for(const g of gs){if(S.games[g.id]||pending.some(x=>x.id===g.id)){dup++;continue}if(S.user&&!myColor(g,S.user)){skip++;continue}pending.push(g);add++}
+ savePend();if(quiet)return add;
+ setStatus(`${add} partida(s) importada(s)`+(dup?`, ${dup} repetida(s)`:'')+(skip?`, ${skip} ignorada(s) (variante, sem lances ou de outro jogador)`:'')+`. ${pending.length} aguardando análise.`);
+ return add;
+}
+function updLinks(){
+ const u=($('#user').value||'').trim();const el=$('#links');
+ if(!/^[\w-]{2,30}$/.test(u)){el.innerHTML='<span>Digite o usuário para ver os links dos últimos 12 meses.</span>';return}
+ const now=new Date();let h='';
+ for(let k=0;k<12;k++){const d=new Date(now.getFullYear(),now.getMonth()-k,1);const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0');h+=`<a href="https://api.chess.com/pub/player/${encodeURIComponent(u.toLowerCase())}/games/${y}/${m}/pgn" target="_blank" rel="noopener">${m}/${y}</a>`}
+ h+=`<a href="https://api.chess.com/pub/player/${encodeURIComponent(u.toLowerCase())}/games/archives" target="_blank" rel="noopener">todos os meses</a>`;
+ el.innerHTML=h;
+}
+$('#user').value=S.user;updLinks();
+$('#user').addEventListener('input',updLinks);
+$('#user').addEventListener('change',()=>{S.user=$('#user').value.trim();saveMeta()});
+async function readFiles(fs){let t='';for(const f of fs)t+='\n\n'+await f.text();importText(t);render()}
+$('#file').addEventListener('change',e=>readFiles(e.target.files));
+const dz=$('#drop');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('on')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('on'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('on');readFiles(e.dataTransfer.files)});
+$('#addPaste').addEventListener('click',()=>{const t=$('#paste').value;if(!t.trim())return;importText(t);$('#paste').value='';render()});
+
+const API='https://api.chess.com/pub/player/';
+function recentMonth(ym){const d=new Date(),p=new Date(d.getFullYear(),d.getMonth()-1,1);const f=x=>x.getFullYear()+'/'+String(x.getMonth()+1).padStart(2,'0');return ym>=f(p)}
+async function getJSON(u){const r=await fetch(u);if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e}return r.json()}
+async function fetchGames(auto){
+ if(busy)return;const u=($('#user').value||'').trim().toLowerCase();
+ if(!/^[\w-]{2,30}$/.test(u)){if(!auto)setStatus('Digite um usuário válido.');return}
+ if(u!==S.user.toLowerCase()){S.user=u;S.fetched={}}saveMeta();
+ busy=true;$('#fetch').disabled=true;let add=0;
+ try{
+  setStatus('Buscando a lista de meses…');let arch;
+  try{arch=(await getJSON(API+encodeURIComponent(u)+'/games/archives')).archives||[]}
+  catch(e){
+   if(e.status===404)setStatus('Usuário não encontrado.');
+   else if(e.status)setStatus('A API respondeu '+e.status+'. Tente de novo em alguns minutos.');
+   else{setStatus('Esta página não consegue acessar a API daqui (o claude.ai bloqueia). Use a versão em arquivo do site ou importe o PGN manualmente.');$('#manual').open=true}
+   return;
+  }
+  const sel=arch.slice(-+$('#months').value);
+  for(const [k,url] of sel.entries()){
+   const ym=url.slice(-7);if(S.fetched[ym]&&!recentMonth(ym))continue;
+   setStatus(`Baixando partidas de ${ym.slice(5)}/${ym.slice(0,4)} (${k+1} de ${sel.length})…`);
+   let data;try{data=await getJSON(url)}catch(e){continue}
+   add+=importText((data.games||[]).map(g=>g.pgn).filter(Boolean).join('\n\n'),true);
+   if(!recentMonth(ym))S.fetched[ym]=1;
+  }
+  saveMeta();
+  setStatus(`${add} partida(s) nova(s) encontrada(s). ${pending.length} aguardando análise.`);
+ }finally{busy=false;$('#fetch').disabled=false}
+ render();
+ if(pending.length)run();
+}
+$('#fetch').addEventListener('click',()=>fetchGames(false));
+async function run(){
+ if(busy)return;S.user=$('#user').value.trim()||S.user;
+ if(!S.user){setStatus('Digite seu usuário para o site saber qual lado é você.');return}
+ const todo=pending.filter(g=>myColor(g,S.user)&&!S.games[g.id]).sort((a,b)=>b.ts-a.ts).slice(0,+$('#qty').value);
+ if(!todo.length){setStatus('Nenhuma partida pendente. Importe arquivos PGN primeiro.');return}
+ busy=true;cancel=false;$('#go').disabled=true;$('#stop').hidden=false;
+ const depth=+$('#depth').value;
+ try{
+  setStatus('Carregando o motor…');engine=engine||new Engine();await engine.ready;
+  const total=todo.reduce((s,g)=>s+g.plies.length+1,0);let done=0;const t0=Date.now();
+  for(const [k,g] of todo.entries()){
+   const me=myColor(g,S.user);const fens=g.plies.map(p=>p.fen).concat(g.final);const E=[];
+   engine.w.postMessage('ucinewgame');
+   for(let i=0;i<fens.length;i++){
+    if(cancel)break;
+    E.push(await evalPos(fens[i],depth));done++;
+    const el=(Date.now()-t0)/done*(total-done)/1000;
+    $('#prog').style.width=(done/total*100).toFixed(1)+'%';
+    setStatus(`Partida ${k+1} de ${todo.length} · posição ${i+1} de ${fens.length} · cerca de ${el<90?Math.ceil(el)+' s':Math.ceil(el/60)+' min'} restantes`);
+   }
+   if(cancel)break;
+   const sum=analyse(g,E,me,depth);S.games[g.id]=sum;pending=pending.filter(x=>x.id!==g.id);
+   saveLocal();savePend();saveDoc(keyOf(g.id),sum);render();
+  }
+  setStatus(cancel?'Análise interrompida. As partidas já analisadas foram salvas.':`Pronto. ${Object.keys(S.games).length} partidas analisadas; ${pending.length} pendentes.`);
+ }catch(e){console.error(e);setStatus('Erro na análise: '+e.message)}
+ busy=false;$('#go').disabled=false;$('#stop').hidden=true;$('#prog').style.width='0';
+}
+$('#go').addEventListener('click',run);
+$('#stop').addEventListener('click',()=>{cancel=true;engine&&engine.stop()});
+
+/* ---------- aggregates ---------- */
+function list(){return Object.values(S.games).sort((a,b)=>a.ts-b.ts)}
+function rate(gs,t){return gs.length?gs.reduce((s,g)=>s+(g.tags[t]||0),0)/gs.length:0}
+function phaseStats(gs,ph){let n=0,acc=0,b=0,m=0,i=0;gs.forEach(g=>{const P=g.phase[ph];n+=P.n;acc+=P.acc;b+=P.b;m+=P.m;i+=P.i});return{n,acc:n?acc/n:null,b:b/(gs.length||1),m:m/(gs.length||1),err:(b+m)/(gs.length||1)}}
+function mainClass(gs){const c={};gs.forEach(g=>c[g.cls]=(c[g.cls]||0)+1);return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]}
+const CLN={bullet:'Bullet',blitz:'Blitz',rapid:'Rápida',daily:'Diária'};
+function score(gs){return gs.length?gs.reduce((s,g)=>s+(g.res==='win'?1:g.res==='draw'?.5:0),0)/gs.length*100:null}
+function weaknesses(gs){
+ const w=Object.keys(TAGS).map(t=>({t,r:rate(gs,t),c:gs.reduce((s,g)=>s+(g.tags[t]||0),0)})).filter(x=>x.c>0);
+ const wt={deixou_peca:1.4,mate_permitido:1.5,tatica_perdida:1.2,mate_perdido:1.3,vitoria_escapou:1.2,apuro_tempo:.9,pressa:.9,mate_lento:.6,sem_roque:.7};
+ return w.sort((a,b)=>b.r*wt[b.t]-a.r*wt[a.t]);
+}
+function months(gs){const m={};gs.forEach(g=>{const k=g.date.slice(0,7);(m[k]=m[k]||[]).push(g)});return Object.keys(m).sort().map(k=>({k,gs:m[k]}))}
+
+/* ---------- drawing ---------- */
+function boardHTML(fen,flip,arrows){
+ const rows=fen.split(' ')[0].split('/').map(r=>r.replace(/\d/g,d=>'1'.repeat(+d)));
+ const GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};let h='';
+ for(let r=0;r<8;r++)for(let f=0;f<8;f++){const R=flip?7-r:r,F=flip?7-f:f,c=rows[R][F];const pc=c!=='1'?`<span class="${c===c.toUpperCase()?'w':'b'}">${GL[c.toLowerCase()]}</span>`:'';h+=`<div class="${(R+F)%2?'d':'l'}">${pc}</div>`}
+ const xy=s=>{const F=s.charCodeAt(0)-97,R=8-+s[1];return[(flip?7-F:F)+.5,(flip?7-R:R)+.5]};
+ let a='';(arrows||[]).forEach(([u,col],k)=>{if(!u)return;const [x1,y1]=xy(u.slice(0,2)),[x2,y2]=xy(u.slice(2,4));const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ex=x2-dx/L*.32,ey=y2-dy/L*.32;a+=`<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width=".16" stroke-linecap="round" opacity=".85" marker-end="url(#ah${k})"/><defs><marker id="ah${k}" viewBox="0 0 4 4" refX="1.2" refY="2" markerWidth="3" markerHeight="3" orient="auto"><path d="M0,0L4,2L0,4z" fill="${col}"/></marker></defs>`});
+ return `<div class="bd" role="img" aria-label="Posição do tabuleiro">${h}<svg viewBox="0 0 8 8">${a}</svg></div>`;
+}
+function momentHTML(o,g){
+ const red=getComputedStyle(document.body).getPropertyValue('--red').trim()||'#c8321f',blue=getComputedStyle(document.body).getPropertyValue('--blue').trim()||'#2058c9';
+ const t=(o.tags||[]).map(x=>`<span class="tag">${esc(TAGS[x]?.n||x)}</span>`).join('');
+ const head=o.kind?(o.kind==='mate_perdido'?`Mate em ${o.n} perdido`:`Mate em ${o.n} virou mate em ${o.after}`):`${CLS[o.cls]||'Momento'} · −${o.drop}% de chance`;
+ const time=o.clk!=null?` · relógio ${Math.floor(o.clk/60)}:${String(Math.floor(o.clk%60)).padStart(2,'0')}${o.spent!=null?`, gastou ${fmt(o.spent,1)} s`:''}`:'';
+ return `<div class="mo">${boardHTML(o.fen,g.me==='b',[[o.u,red],[o.bu,blue]])}<h4>${esc(head)}</h4><div>Jogou <span class="played">${esc(o.mv)}</span>; melhor <span class="best">${esc(o.best||'–')}</span></div><div class="mut">${PH[o.ph]}${time}</div><div class="mut">contra ${esc(g.opp)} · ${esc(g.date)}${g.link?` · <a href="${esc(g.link)}" target="_blank" rel="noopener">abrir</a>`:''}</div><div>${t}</div></div>`;
+}
+const charts=[];
+function lineChart(el,series,opt={}){
+ const draw=()=>{const W=el.clientWidth,H=el.clientHeight;if(!W)return;const ml=46,mr=16,mt=14,mb=28;
+  const pts=series.flatMap(s=>s.pts);if(!pts.length){el.innerHTML='';return}
+  let x0=Math.min(...pts.map(p=>p.x)),x1=Math.max(...pts.map(p=>p.x));if(x0===x1){x0-=1;x1+=1}
+  let y0=opt.y0??Math.min(...pts.map(p=>p.y)),y1=opt.y1??Math.max(...pts.map(p=>p.y));const pad=(y1-y0)*.1||10;if(opt.y0==null)y0=Math.floor((y0-pad)/10)*10;if(opt.y1==null)y1=Math.ceil((y1+pad)/10)*10;
+  const X=x=>ml+(x-x0)/(x1-x0)*(W-ml-mr),Y=y=>mt+(1-(y-y0)/(y1-y0))*(H-mt-mb);
+  let s='';const nt=4;for(let k=0;k<=nt;k++){const v=y0+(y1-y0)*k/nt;s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-8}" y="${Y(v)+4}" text-anchor="end">${Math.round(v)}</text>`}
+  const xt=opt.xticks||[];xt.forEach((t,k)=>{if(W<520&&k%2)return;s+=`<text x="${X(t.x)}" y="${H-8}" text-anchor="middle">${esc(t.l)}</text>`});
+  series.forEach(se=>{if(!se.pts.length)return;s+=`<path d="${se.pts.map((p,k)=>(k?'L':'M')+X(p.x).toFixed(1)+','+Y(p.y).toFixed(1)).join('')}" fill="none" stroke="${se.color}" stroke-width="${se.w||2.5}" stroke-linejoin="round"/>`;if(se.dots)se.pts.forEach(p=>s+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.5" fill="${se.color}"/>`);const L=se.pts[se.pts.length-1];if(se.end)s+=`<text x="${Math.min(X(L.x),W-mr-4)}" y="${Y(L.y)-10}" text-anchor="end" style="fill:var(--ink);font-weight:700">${esc(se.end)}</text>`});
+  el.innerHTML=`<svg>${s}</svg>`};
+ const ro=new ResizeObserver(draw);ro.observe(el);charts.push(ro);draw();
+}
+
+/* ---------- views ---------- */
+const TABS=[['resumo','Resumo'],['erros','Padrões de erro'],['fases','Fases do jogo'],['mates','Mates'],['plano','Plano de treino'],['progresso','Progresso'],['partidas','Partidas']];
+function tabs(){$('#tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" type="button" data-t="${k}" aria-selected="${S.tab===k}">${n}</button>`).join('')}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tab=b.dataset.t;history.replaceState(null,'','#'+S.tab);render()});
+function emptyView(){return `<div class="empty"><h2>Nenhuma partida analisada ainda</h2><p>Digite seu usuário no quadro acima, escolha o período e clique em <b>Buscar e analisar</b>. O site baixa as partidas e o Stockfish analisa as mais recentes; na profundidade normal, cada partida leva cerca de 20 a 40 segundos.</p><p>Depois disso, basta abrir o site: ele busca as partidas novas e analisa sozinho. As partidas analisadas ficam salvas.</p>${pending.length?`<p><b>${pending.length} partidas importadas aguardando análise.</b></p>`:''}</div>`}
+function kpi(v,l,extra=''){return `<div class="kpi"><b>${v}</b><span>${l}</span>${extra?`<div>${extra}</div>`:''}</div>`}
+function vResumo(gs){
+ const mc=mainClass(gs),gc=gs.filter(g=>g.cls===mc&&g.elo);const cur=gc.length?gc[gc.length-1].elo:null;
+ const ago=gc.find(g=>g.ts>=Date.now()-30*864e5);const ch=cur&&ago?cur-ago.elo:null;
+ const bl=gs.reduce((s,g)=>s+g.phase.o.b+g.phase.m.b+g.phase.e.b,0)/gs.length;
+ const mp=gs.reduce((s,g)=>s+(g.tags.mate_perdido||0)+(g.tags.mate_lento||0),0);
+ const w=weaknesses(gs).slice(0,3);
+ const ph=['o','m','e'].map(p=>({p,...phaseStats(gs,p)})).filter(x=>x.n);
+ const worst=ph.slice().sort((a,b)=>a.acc-b.acc)[0];
+ return `<h2>${worst?`Onde você mais perde pontos: ${PH[worst.p].toLowerCase()}${w[0]?` e ${TAGS[w[0].t].n.toLowerCase()}`:''}`:'Resumo'}</h2>
+ <div class="kpis">${kpi(gs.length,`partidas analisadas${pending.length?` · ${pending.length} pendentes`:''}`)}${kpi(cur?fmt(cur):'–',`rating atual · ${CLN[mc]||''}`,ch!=null?`<em class="${ch>=0?'up':'down'}">${ch>=0?'+':''}${ch} em 30 dias</em>`:'')}${kpi(fmt(gs.reduce((s,g)=>s+(g.acc||0),0)/gs.length,1)+'%','precisão média dos seus lances')}${kpi(fmt(bl,2),'erros graves por partida')}${kpi(mp,'mates perdidos ou mais lentos')}</div>
+ <div class="g2"><div class="card"><h3>Rating · ${CLN[mc]||''}</h3><div class="fig" id="ch1"></div></div>
+ <div><h3>O que mais custa pontos</h3>${w.length?w.map(x=>`<p><b>${esc(TAGS[x.t].n)}</b>: ${fmt(x.r,2)} por partida (${x.c} no total). <span class="mut">${esc(TAGS[x.t].d)}</span></p>`).join(''):'<p class="mut">Nenhum padrão de erro frequente.</p>'}
+ <h3 style="margin-top:16px">Precisão por fase</h3>${ph.map(x=>`<div class="hb"><span>${PH[x.p]}</span><div class="t"><i style="width:${x.acc}%;background:${x===worst?'var(--red)':'var(--ink)'}"></i></div><span class="v">${fmt(x.acc,1)}%</span></div>`).join('')}
+ <p style="margin-top:12px"><button type="button" data-go="plano">Ver plano de treino</button></p></div></div>`;
+}
+function afterResumo(gs){const mc=mainClass(gs);const gc=gs.filter(g=>g.cls===mc&&g.elo);const red=getComputedStyle(document.body).getPropertyValue('--red').trim();const el=$('#ch1');if(!el)return;
+ const pts=gc.map((g,k)=>({x:k,y:g.elo}));const step=Math.max(1,Math.floor(gc.length/6));
+ lineChart(el,[{pts,color:red,end:gc.length?String(gc[gc.length-1].elo):''}],{xticks:gc.map((g,k)=>({x:k,l:g.date.slice(8,10)+'/'+g.date.slice(5,7)})).filter((t,k)=>k%step===0)})}
+function vErros(gs){
+ const w=weaknesses(gs);const mx=Math.max(...w.map(x=>x.r),.01);
+ const all=gs.flatMap(g=>g.errs.map(o=>({o,g}))).filter(x=>S.tagSel==='all'?x.o.cls==='b'||x.o.tags.length:x.o.tags.includes(S.tagSel)).sort((a,b)=>b.o.drop-a.o.drop).slice(0,12);
+ return `<h2>Padrões de erro</h2><p class="mut">Ocorrências por partida, nas ${gs.length} partidas analisadas. Erro = queda de 20 pontos ou mais na chance de vencer; erro grave = 30 ou mais.</p>
+ <div class="g2"><div>${w.map(x=>`<div class="hb"><span>${esc(TAGS[x.t].n)}</span><div class="t"><i style="width:${x.r/mx*100}%"></i></div><span class="v">${fmt(x.r,2)}</span></div>`).join('')||'<p>Nenhum padrão encontrado.</p>'}</div>
+ <div class="card small">${w.slice(0,3).map(x=>`<h3>${esc(TAGS[x.t].n)}</h3><p>${esc(TAGS[x.t].d)}</p>`).join('')}</div></div>
+ <h3 style="margin-top:28px">Momentos críticos</h3><p class="small mut">Seta vermelha: o seu lance. Seta azul: o melhor lance do motor.</p>
+ <div class="chips">${[['all','Erros graves']].concat(w.map(x=>[x.t,TAGS[x.t].n])).map(([k,n])=>`<button type="button" class="chip" data-tag="${k}" aria-pressed="${S.tagSel===k}">${esc(n)}</button>`).join('')}</div>
+ <div class="moments">${all.map(x=>momentHTML(x.o,x.g)).join('')||'<p class="mut">Nenhum momento nesta categoria.</p>'}</div>`;
+}
+function vFases(gs){
+ const ph=['o','m','e'].map(p=>({p,...phaseStats(gs,p)}));
+ const tg=p=>{const c={};gs.forEach(g=>g.errs.filter(o=>o.ph===p).forEach(o=>o.tags.forEach(t=>c[t]=(c[t]||0)+1)));return Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,3).map(t=>`<span class="tag">${esc(TAGS[t].n)} · ${c[t]}</span>`).join('')||'<span class="mut small">sem padrão marcante</span>'};
+ const ADV={o:'Repertório curto e princípios: desenvolvimento, centro e roque. Revise as aberturas da tabela abaixo com pior resultado.',m:'Táticas diárias e verificação de xeques, capturas e ameaças. É aqui que a maioria das partidas se decide até 1600.',e:'Finais básicos: rei e peão (oposição, quadrado), torre (Lucena e Philidor). Com vantagem, simplifique.'};
+ const op={};gs.forEach(g=>{const k=g.opening+'|'+g.me;(op[k]=op[k]||[]).push(g)});
+ const rows=Object.entries(op).map(([k,a])=>({n:k.split('|')[0],c:k.split('|')[1],a,acc:phaseStats(a,'o').acc,err:phaseStats(a,'o').err})).sort((x,y)=>y.a.length-x.a.length).slice(0,12);
+ const worst=ph.filter(x=>x.n).sort((a,b)=>a.acc-b.acc)[0];
+ return `<h2>${worst?`Sua fase mais fraca é ${PH[worst.p].toLowerCase()}`:'Fases do jogo'}</h2><p class="mut">Abertura: até o lance 12. Final: pouco material além de peões (sem damas e até 34 pontos, ou até 26). O resto é meio-jogo.</p>
+ <div class="g3">${ph.map(x=>`<div class="card"${x===worst?' style="outline:2px solid var(--red)"':''}><h3>${PH[x.p]}</h3><div class="kpi" style="padding:0;background:none"><b>${x.n?fmt(x.acc,1)+'%':'–'}</b><span>precisão</span></div><p class="small">${fmt(x.err,2)} erros por partida, ${fmt(x.b,2)} graves · ${x.n} lances</p><div>${tg(x.p)}</div><p class="small" style="margin-top:8px">${ADV[x.p]}</p></div>`).join('')}</div>
+ <h3 style="margin-top:28px">Aberturas</h3><div class="scroll"><table class="stack"><thead><tr><th>Abertura</th><th>Cor</th><th class="n">Partidas</th><th class="n">Pontos</th><th class="n">Precisão na abertura</th><th class="n">Erros na abertura</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td>${r.c==='w'?'Brancas':'Pretas'}</td><td class="n">${r.a.length}</td><td class="n">${fmt(score(r.a))}%</td><td class="n">${fmt(r.acc,1)}%</td><td class="n">${fmt(r.err,2)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function vMates(gs){
+ const ch=gs.reduce((s,g)=>s+g.mateCh,0),ok=gs.reduce((s,g)=>s+g.mateOk,0);const ms=gs.flatMap(g=>g.mates.map(o=>({o,g})));
+ const lost=ms.filter(x=>x.o.kind==='mate_perdido').length,slow=ms.filter(x=>x.o.kind==='mate_lento');
+ const extra=slow.length?slow.reduce((s,x)=>s+(x.o.after-(x.o.n-1)),0)/slow.length:null;
+ const byN=[1,2,3,4,5,6].map(n=>({n,t:gs.reduce((s,g)=>s,0),m:ms.filter(x=>x.o.n===n).length}));
+ return `<h2>${ch?`Você finalizou do jeito mais rápido em ${fmt(ok/ch*100)}% das chances de mate`:'Mates'}</h2><p class="mut">Conta toda posição em que você tinha mate forçado em até 6 lances. “Mais lento”: você manteve o mate, mas por um caminho mais longo.</p>
+ <div class="kpis">${kpi(ch,'lances com mate forçado disponível')}${kpi(ok,'no caminho mais curto')}${kpi(slow.length,'mates mais lentos',extra!=null?`<span class="small mut">${fmt(extra,1)} lance(s) a mais, em média</span>`:'')}${kpi(lost,'mates perdidos')}</div>
+ <div class="hb" style="font-weight:600"><span>Tamanho do mate</span><span></span><span class="v">perdidos/lentos</span></div>${byN.map(x=>`<div class="hb"><span>Mate em ${x.n}</span><div class="t"><i style="width:${ms.length?x.m/ms.length*100:0}%"></i></div><span class="v">${x.m}</span></div>`).join('')}
+ <h3 style="margin-top:28px">Os mates que escaparam</h3><div class="moments">${ms.sort((a,b)=>a.o.n-b.o.n).slice(0,12).map(x=>momentHTML(x.o,x.g)).join('')||'<p class="mut">Nenhum mate perdido nas partidas analisadas.</p>'}</div>`;
+}
+function steps(gs){
+ const mc=mainClass(gs),gc=gs.filter(g=>g.cls===mc&&g.elo);const cur=gc.length?gc[gc.length-1].elo:1000;
+ const band=BANDS.find(b=>cur<b.max);const recent=gs.slice(-20),prev=gs.slice(-40,-20);
+ const out=[{k:'base-'+band.nome,t:`Base da faixa ${band.nome}`,why:`Seu rating atual em ${CLN[mc]||'partidas'} é ${fmt(cur)}. Estes são os fundamentos que mais rendem pontos nesta faixa.`,como:band.foco,m:null}];
+ weaknesses(gs).slice(0,3).forEach(x=>{const a=rate(recent,x.t),b=prev.length?rate(prev,x.t):null;out.push({k:'tag-'+x.t,t:TAGS[x.t].n,why:`${TAGS[x.t].d} Acontece ${fmt(x.r,2)} vez(es) por partida.`,como:TAGS[x.t].como,m:{l:'por partida',a,b,goal:a*.5}})});
+ const ph=['o','m','e'].map(p=>({p,...phaseStats(gs,p),r:phaseStats(recent,p).acc,pv:prev.length?phaseStats(prev,p).acc:null})).filter(x=>x.n>=10).sort((a,b)=>a.acc-b.acc)[0];
+ if(ph){const C={o:['Escolha uma abertura com brancas e uma defesa com pretas e jogue só elas por um mês.','Depois de cada partida, compare seus 10 primeiros lances com uma referência de aberturas.','Revise na aba Fases as aberturas com pior precisão.'],m:['Antes de cada lance: o que mudou com o último lance do adversário?','Procure alvos: peças sem defesa, rei exposto, peões fracos.','Resolva 20 min de táticas por dia, sem pressa.'],e:['Estude um final por semana: oposição, quadrado, Lucena, Philidor, torre contra peão.','Jogue posições de final contra o motor até vencer.','Com vantagem, troque peças e leve o rei para o centro.']};
+  out.push({k:'fase-'+ph.p,t:`Melhorar o ${PH[ph.p].toLowerCase()}`,why:`É a fase com menor precisão: ${fmt(ph.acc,1)}%.`,como:C[ph.p],m:{l:'precisão',a:ph.r,b:ph.pv,goal:Math.min(100,(ph.r||ph.acc)+5),pct:true}})}
+ return{out,band,cur,mc};
+}
+function metricHTML(m){if(!m)return '';const f=v=>m.pct?fmt(v,1)+'%':fmt(v,2);const better=m.b==null?null:m.pct?m.a>m.b:m.a<m.b;return `<span class="metric">Últimas 20 partidas: <b>${f(m.a)}</b> ${m.l}${m.b!=null?` · 20 anteriores: ${f(m.b)} <b class="${better?'up':'down'}">${better?'melhorou':'piorou'}</b>`:''} · meta: ${m.pct?'acima de':'abaixo de'} ${f(m.goal)}</span>`}
+function vPlano(gs){
+ const {out,band,cur,mc}=steps(gs);
+ return `<h2>Plano de treino para sair de ${fmt(cur)}${band.meta?` e chegar a ${fmt(band.meta)}`:''}</h2><p class="mut">Feito a partir das ${gs.length} partidas analisadas. Siga um passo por vez, de cima para baixo, e marque quando o hábito estiver firme. Os números se atualizam a cada nova análise.</p>
+ ${out.map(s=>`<div class="step${S.plan[s.k]?' done':''}"><input type="checkbox" id="st-${esc(s.k)}" data-k="${esc(s.k)}"${S.plan[s.k]?' checked':''} aria-label="Concluído"><div><h3><label for="st-${esc(s.k)}">${esc(s.t)}</label></h3><p>${esc(s.why)}</p><ul>${s.como.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>${metricHTML(s.m)}</div></div>`).join('')}
+ <div class="card" style="margin-top:24px"><h3>Quer um plano mais detalhado?</h3><p class="small">Copie o resumo dos seus números e cole numa conversa com o Claude para montar uma rotina semanal.</p><button type="button" id="copy">Copiar resumo</button> <span id="copied" class="small mut"></span></div>`;
+}
+function summaryText(gs){
+ const {out,cur,mc}=steps(gs);const ph=['o','m','e'].map(p=>`${PH[p]}: ${fmt(phaseStats(gs,p).acc,1)}% de precisão, ${fmt(phaseStats(gs,p).err,2)} erros/partida`);
+ return `Resumo das minhas partidas (${gs.length} analisadas, ${CLN[mc]} ${cur}).\nPontos: ${fmt(score(gs))}%.\n${ph.join('\n')}\nPadrões: ${weaknesses(gs).slice(0,5).map(x=>`${TAGS[x.t].n} ${fmt(x.r,2)}/partida`).join('; ')}.\nMates: ${gs.reduce((s,g)=>s+g.mateCh,0)} chances, ${gs.reduce((s,g)=>s+g.mateOk,0)} no caminho mais curto.\nPasso atual do plano: ${out.find(s=>!S.plan[s.k])?.t||'todos concluídos'}.\nMonte uma rotina semanal de treino para mim.`;
+}
+function vProgresso(gs){
+ const ms=months(gs);
+ return `<h2>Progresso mês a mês</h2><div class="card"><h3>Precisão por fase</h3><div class="legend"><span><i style="background:var(--blue)"></i>Abertura</span><span><i style="background:var(--ink)"></i>Meio-jogo</span><span><i style="background:var(--red)"></i>Final</span></div><div class="fig" id="ch2"></div></div>
+ <div class="scroll" style="margin-top:20px"><table class="stack"><thead><tr><th>Mês</th><th class="n">Partidas</th><th class="n">Pontos</th><th class="n">Rating no fim</th><th class="n">Precisão</th><th class="n">Abertura</th><th class="n">Meio-jogo</th><th class="n">Final</th><th class="n">Graves/partida</th><th class="n">Mates perdidos</th></tr></thead><tbody>${ms.slice().reverse().map(({k,gs:a})=>{const mc=mainClass(a),last=a.filter(g=>g.cls===mc&&g.elo).pop();return `<tr><td>${k.slice(5)}/${k.slice(0,4)}</td><td class="n">${a.length}</td><td class="n">${fmt(score(a))}%</td><td class="n">${last?fmt(last.elo):'–'}</td><td class="n">${fmt(a.reduce((s,g)=>s+(g.acc||0),0)/a.length,1)}%</td>${['o','m','e'].map(p=>`<td class="n">${fmt(phaseStats(a,p).acc,1)}</td>`).join('')}<td class="n">${fmt(phaseStats(a,'o').b+phaseStats(a,'m').b+phaseStats(a,'e').b,2)}</td><td class="n">${a.reduce((s,g)=>s+(g.tags.mate_perdido||0),0)}</td></tr>`}).join('')}</tbody></table></div>`;
+}
+function afterProgresso(gs){const el=$('#ch2');if(!el)return;const ms=months(gs);const cs=getComputedStyle(document.body);const col={o:cs.getPropertyValue('--blue').trim(),m:cs.getPropertyValue('--ink').trim(),e:cs.getPropertyValue('--red').trim()};
+ lineChart(el,['o','m','e'].map(p=>({color:col[p],dots:true,pts:ms.map((m,k)=>({x:k,y:phaseStats(m.gs,p).acc})).filter(q=>q.y!=null)})),{y1:100,xticks:ms.map((m,k)=>({x:k,l:m.k.slice(5)+'/'+m.k.slice(2,4)}))})}
+function vPartidas(gs){
+ const R={win:'Vitória',draw:'Empate',loss:'Derrota'};
+ return `<h2>Partidas analisadas</h2><p class="mut small">Toque numa partida para ver os momentos críticos.</p><div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Resultado</th><th>Adversário</th><th>Abertura</th><th>Ritmo</th><th class="n">Precisão</th><th class="n">Erros</th></tr></thead><tbody>${gs.slice().reverse().map(g=>{const e=g.phase.o.b+g.phase.m.b+g.phase.e.b+g.phase.o.m+g.phase.m.m+g.phase.e.m;return `<tr class="click" data-g="${esc(g.id)}" tabindex="0"><td>${esc(g.date.split('-').reverse().join('/'))}</td><td><b class="${g.res==='win'?'up':g.res==='loss'?'down':''}">${R[g.res]}</b> de ${g.me==='w'?'brancas':'pretas'}</td><td>${esc(g.opp)} (${fmt(g.oelo)})</td><td>${esc(g.opening)}</td><td>${CLN[g.cls]} ${esc(g.tc)}</td><td class="n">${fmt(g.acc,1)}%</td><td class="n">${e}</td></tr>${S.open===g.id?`<tr><td colspan="7"><div class="moments" style="padding:10px 0">${g.errs.map(o=>momentHTML(o,g)).join('')||'<p class="mut">Nenhum erro relevante nesta partida.</p>'}</div></td></tr>`:''}`}).join('')}</tbody></table></div>`;
+}
+function render(){
+ charts.splice(0).forEach(r=>r.disconnect());tabs();
+ const gs=list();const v=$('#view');
+ if(!gs.length){v.innerHTML=emptyView();return}
+ const V={resumo:vResumo,erros:vErros,fases:vFases,mates:vMates,plano:vPlano,progresso:vProgresso,partidas:vPartidas};
+ v.innerHTML=(V[S.tab]||vResumo)(gs)+`<p class="note">Análise feita pelo Stockfish no seu navegador (profundidade ${esc([...new Set(gs.map(g=>g.depth))].join(', '))}). Fases, padrões e o plano são estimativas automáticas a partir dessas avaliações.</p>`;
+ if(S.tab==='resumo')afterResumo(gs);if(S.tab==='progresso')afterProgresso(gs);
+}
+$('#view').addEventListener('click',e=>{
+ const t=e.target.closest('[data-tag]');if(t){S.tagSel=t.dataset.tag;render();return}
+ const go=e.target.closest('[data-go]');if(go){S.tab=go.dataset.go;render();window.scrollTo({top:$('nav.tabs').offsetTop})}
+ const r=e.target.closest('tr[data-g]');if(r){S.open=S.open===r.dataset.g?null:r.dataset.g;render()}
+ if(e.target.id==='copy'){navigator.clipboard.writeText(summaryText(list())).then(()=>$('#copied').textContent='Copiado.',()=>$('#copied').textContent='Não foi possível copiar.')}
+});
+$('#view').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-g]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();r.click()}});
+$('#view').addEventListener('change',e=>{const k=e.target.dataset.k;if(k){S.plan[k]=e.target.checked;saveMeta();render()}});
+const hs=location.hash.slice(1);if(TABS.some(t=>t[0]===hs))S.tab=hs;
+render();
+if(pending.length&&!Object.keys(S.games).length)setStatus(`${pending.length} partidas importadas aguardando análise.`);
+else if(Object.keys(S.games).length)setStatus(`${Object.keys(S.games).length} partidas analisadas${pending.length?`; ${pending.length} pendentes`:''}.`);
+
+if(S.user)setTimeout(()=>fetchGames(true),400);
+/* ---------- sync between devices ---------- */
+(async()=>{try{if(!window.claude?.use)return;const [db,us]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!us)return;UID=await us.id();if(!UID)return;DB=db;
+ const snap=await Promise.race([db.collection('data/users/'+UID).get(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),10000))]);
+ let n=0;snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(v.kind==='meta'){if(!S.user&&v.user){S.user=v.user;$('#user').value=v.user;updLinks()}S.plan={...(v.plan||{}),...S.plan};S.fetched={...(v.fetched||{}),...S.fetched}}else if(v.id&&!S.games[v.id]){S.games[v.id]=JSON.parse(JSON.stringify(v));n++}});
+ const local=Object.values(S.games).filter(g=>!snap.docs.some(d=>d.data()?.id===g.id));for(const g of local)await saveDoc(keyOf(g.id),g);
+ if(n){pending=pending.filter(g=>!S.games[g.id]);saveLocal();render();setStatus(`${Object.keys(S.games).length} partidas analisadas (sincronizado com a sua conta).`)}
+}catch(e){console.warn('sync',e)}})();
+}
+</script>
+</body>
+</html>
