@@ -11,7 +11,7 @@ const SHOTS=path.join(__dirname,'results','shots');fs.mkdirSync(SHOTS,{recursive
  const go=(v,sub)=>p.evaluate(([v,s])=>{if(s){if(v==='treino'){LAL.S.ui.tsub=s;LAL.resetTrainer()}else LAL.S.ui.psub=s}location.hash=v;LAL.render()},[v,sub]);
  const VIEWS=[['painel'],['partidas'],['analise'],['treino','sessao'],['treino','livre'],['treino','derrotas'],['treino','revisao'],['treino','finais'],['plano','resumo'],['plano','diagnostico'],['plano','diario'],['plano','plano'],['partida/'+k]];
  const SIZES=[[320,640],[360,740],[390,844],[430,932],[768,1024],[1366,900],[844,390],[740,360]];
- let over=[],overlap=[];
+ let over=[],overlap=[],mesa=[];
  for(const [w,h] of SIZES){await p.setViewportSize({width:w,height:h});
   for(const th of (w===390||w===1366)?['light','dark']:['light']){await p.evaluate(t=>LAL.setTheme(t),th);
    for(const [v,s] of VIEWS){await go(v,s);await sleep(220);
@@ -20,11 +20,18 @@ const SHOTS=path.join(__dirname,'results','shots');fs.mkdirSync(SHOTS,{recursive
      /* controles fixos não podem cobrir o tabuleiro: a barra inferior começa abaixo do tabuleiro quando a página está no topo */
      const ov=await p.evaluate(()=>{const b=document.querySelector('#bd .cb,#tbd .cb');const n=document.querySelector('.bnav');if(!b||!n||getComputedStyle(n).display==='none')return 0;window.scrollTo(0,0);const B=b.getBoundingClientRect(),N=n.getBoundingClientRect();return Math.max(0,B.bottom-N.top)});
      if(ov>0)overlap.push(`${w}x${h} ${v}: ${Math.round(ov)}px`);
+     /* mesa: casas quadradas, tabuleiro inteiro na tela e controles da etapa alcançáveis sem rolar (retrato) */
+     const ms=await p.evaluate(()=>{const b=document.querySelector('#bd .cb,#tbd .cb');if(!b)return null;window.scrollTo(0,0);/* deitado: o app rola até a área de estudo ao abrir */if(innerWidth>innerHeight&&innerHeight<=520)document.querySelector('.vw,.mesa').scrollIntoView({block:'start'});const B=b.getBoundingClientRect();const q=b.querySelector('.cb-sq');const Q=q&&q.getBoundingClientRect();
+      const n=document.querySelector('.bnav');const lim=n&&getComputedStyle(n).display!=='none'?n.getBoundingClientRect().top:innerHeight;
+      const c=document.querySelector('#tctl:not(:empty),.navbar');const C=c&&c.getBoundingClientRect();
+      return {sq:Q?Math.abs(Q.width-Q.height):9,in:B.left>=-.5&&B.right<=innerWidth+.5&&B.top>=-.5&&B.bottom<=lim+.5,ctl:C?C.bottom<=lim+.5:true,top:getComputedStyle(document.querySelector('.top')).display}});
+     if(ms&&(ms.sq>1||!ms.in||(h>w&&!ms.ctl)))mesa.push(`${w}x${h} ${v}: ${JSON.stringify(ms)}`);
      await p.screenshot({path:path.join(SHOTS,`${w}x${h}_${th}_${v.split('/')[0]}.png`)})}
    }}}
  await p.evaluate(()=>LAL.setTheme('light'));
  ok('sem rolagem horizontal em 320/360/390/430/768/desktop e deitado, claro e escuro',!over.length,over.slice(0,6).join('; '));
  ok('barra inferior não cobre o tabuleiro (página no topo)',!overlap.length,overlap.slice(0,6).join('; '));
+ ok('mesa: casas quadradas, tabuleiro inteiro visível e controles alcançáveis sem rolar (320 a 430, deitado)',!mesa.length,mesa.slice(0,6).join('; '));
 
  /* celular: tabuleiro grande e navegação alcançável sem rolar */
  await p.setViewportSize({width:390,height:844});await go('partida/'+k);await sleep(500);
@@ -34,6 +41,14 @@ const SHOTS=path.join(__dirname,'results','shots');fs.mkdirSync(SHOTS,{recursive
  const cl=await p.evaluate(()=>{const n=document.querySelector('#mvnote');return {clamp:n.classList.contains('clamp'),btn:!document.querySelector('#mvmore').hidden}});
  if(cl.btn){await p.click('#mvmore');await sleep(100)}
  ok('390 px: explicação começa resumida e abre com um toque',!cl.btn||await p.evaluate(()=>document.querySelector('#mvnote').classList.contains('open')),JSON.stringify(cl));
+ /* modos do visualizador: análise livre, melhor linha (motor) e volta */
+ await p.click('[data-vmode=line]');await p.waitForFunction(()=>LAL.S.view.bl&&(LAL.S.view.bl.line.length||LAL.S.view.bl.err),null,{timeout:40000});
+ const bl0=await p.evaluate(()=>({n:LAL.S.view.bl.line.length,i:LAL.S.view.bl.i,sel:document.querySelector('[data-vmode=line]').getAttribute('aria-selected')}));
+ await p.click('[data-nv=next]');await sleep(200);const bl1=await p.evaluate(()=>({i:LAL.S.view.bl.i,note:document.querySelector('#mvnote').textContent}));
+ const ply1=await p.evaluate(()=>LAL.S.view.ply);await p.click('[data-vmode=free]');await sleep(200);
+ const fr=await p.evaluate(()=>({bl:LAL.S.view.bl,ply:LAL.S.view.ply,sel:document.querySelector('[data-vmode=free]').getAttribute('aria-selected')}));
+ ok('visualizador: "Melhor linha" percorre a sugestão do motor lance a lance e "Análise livre" volta à partida no mesmo ponto',bl0.n>0&&bl0.i===0&&bl0.sel==='true'&&bl1.i===1&&/Melhor linha/.test(bl1.note)&&!fr.bl&&fr.ply===ply1&&fr.sel==='true',JSON.stringify({bl0,bl1:bl1.i,fr:fr.sel}));
+ ok('visualizador: barra superior recolhida e cabeçalho compacto no celular',await p.evaluate(()=>getComputedStyle(document.querySelector('.top')).display==='none'&&document.querySelector('.vhd').getBoundingClientRect().height<70));
  /* áreas seguras declaradas */
  const css=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  ok('áreas seguras: viewport-fit=cover e env(safe-area-inset-*) no CSS',/viewport-fit=cover/.test(css)&&(css.match(/safe-area-inset/g)||[]).length>=3);

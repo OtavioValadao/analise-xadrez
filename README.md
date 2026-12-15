@@ -5,6 +5,24 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## Novidades da V3.2.1: Mesa de Aprendizado
+- **Tabuleiro, treinador e explicação num só ambiente.** No treino, de cima para baixo: atividade e
+  progresso, etapa atual (Observar · Jogar · Entender), objetivo curto, tabuleiro, controles da etapa logo
+  abaixo do tabuleiro e o balão do Galope com a orientação. A explicação completa abre em “Por quê?”.
+- **Ajuda em sequência**: Pista → Outra pista → Ver solução, com três pontos mostrando em que passo você
+  está, no lugar de botões soltos. Pular e “Digitar o lance” ficam no menu “⋯”; Explorar é um modo do
+  tabuleiro. Se o motor falhar, “Ver solução” aparece direto.
+- **Retorno no próprio tabuleiro**: ✓ na casa certa, ✕ no lance errado, ? na resposta revelada.
+  Setas mais finas e translúcidas, para não esconder as peças.
+- **Etapa Entender**: avançar a linha (seu lance × melhor ideia) e “Próxima” na mesma linha de controles;
+  o treinador diz qual ponto você está treinando, e no review guiado oferece exercícios do mesmo tema.
+- **Partida**: cabeçalho compacto e três modos sem misturar: Revisão guiada (você responde nos momentos
+  decisivos), Análise livre (como antes) e Melhor linha (a sugestão do motor a partir da posição, lance a
+  lance, explicada em palavras).
+- **Celular**: a barra superior some enquanto há um exercício ou partida aberta, as abas rolam na
+  horizontal, o tabuleiro é limitado pela largura e pela altura da tela, e nada fica fixo sobre o
+  conteúdo. Nenhum dado salvo muda de formato e nada é reanalisado.
+
 ## Novidades da V3.2
 - **Tabuleiro novo**: as peças deslizam (o mesmo elemento vai da casa de origem à de destino), capturas
   esmaecem, roque move rei e torre juntos, promoção com seletor dentro do tabuleiro; toque, arrastar e
