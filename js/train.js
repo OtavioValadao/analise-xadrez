@@ -362,7 +362,7 @@ VIEWS.treino=function(){
  }
  const pi=info.done===0&&LAL.planIntro?LAL.planIntro():null;
  /* no celular o motivo do dia fica recolhido para o tabuleiro aparecer inteiro */
- const intro=pi?`<details class="planintro"${innerWidth>860?' open':''}><summary>${LAL.mascot('apresenta',28)}<span>${esc(pi.short||'Por que estas posições')}</span><span class="sm mut">por quê?</span></summary>${LAL.coach(pi.mood,pi.t+(pi.tip?' '+pi.tip:''),{size:44})}<a class="lnk sm" href="#plano" data-k="psub" data-sub="plano">Ver o plano da semana</a></details>`:'';
+ const intro=pi?`<details class="planintro"${innerWidth>860?' open':''}><summary>${S.cfg.coach!==false?LAL.mascot('apresenta',28):''}<span>${esc(pi.short||'Por que estas posições')}</span><span class="sm mut">por quê?</span></summary>${LAL.coach(pi.mood,pi.t+(pi.tip?' '+pi.tip:''),{size:44})}<a class="lnk sm" href="#plano" data-k="psub" data-sub="plano">Ver o plano da semana</a></details>`:'';
  return head+intro+trainerHTML(TR.p,{head:`${s.ids.indexOf(TR.p.id)+1} de ${s.ids.length} · `,bar:`<div class="sessbar" role="img" aria-label="${info.done} de ${info.total}">${info.marks}</div>`})+kpis;
 };
 AFTER.treino=()=>{if(S.ui.tsub==='finais'){drawAcademy();return}if(TR.p&&$('#tbd')){drawTrainer();if(matchMedia('(max-height:520px) and (orientation:landscape)').matches)setTimeout(()=>$('.trn')?.scrollIntoView({block:'start'}),30);const f=$('#tmv');f&&f.addEventListener('submit',e=>{e.preventDefault();if(TR.done||TR.checking)return;const i=$('#tmvI');const u=parseTyped(TR.p.o.fen,i.value);if(!u){i.setAttribute('aria-invalid','true');LAL.toast('Lance inválido nesta posição.');return}i.value='';i.removeAttribute('aria-invalid');tryMove(u)})}};
