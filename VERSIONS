@@ -5,3 +5,4 @@ v3.0.0 26ab4bfe4d9752c7ab68300a9842d57e512b2cb8 Sincronização robusta, Stockfi
 v3.1.0 e8d2ffd v3.1: treino refinado, diagnóstico, diário, revisão de derrotas e sincronização segura
 v3.2.0 0d89938 v3.2: tabuleiro animado, explicações em linguagem humana, treinador Galope, treino interativo, plano por métrica, review guiado e testes reproduzíveis
 v3.2.1 2862a7a Mesa de Aprendizado: treino e partida num só ambiente, ajuda progressiva, modos de estudo
+v3.2.2 2808092 Toque no tabuleiro sem cursor tracejado nem brilho; menos cores no retorno do lance
