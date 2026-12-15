@@ -120,7 +120,7 @@ Object.assign(LAL,{sessionInfo,dueCount});
 /* ================= estado do treinador =================
    Etapas de cada exercício: pergunta sobre a posição (opcional) → lance → avaliação →
    explicação com a consequência no tabuleiro → comparação com a melhor ideia. */
-const TR={p:null,src:null,hints:0,tries:0,done:false,res:null,checking:false,eng:null,fb:null,set:null,t0:0,wrongU:null,engFail:false,base:null,stage:'move',q:null,qTry:0,qOk:null,qMsg:null,ex:null,cv:null,B:null,timer:null,deadline:0,showing:false};
+const TR={p:null,src:null,hints:0,tries:0,done:false,res:null,checking:false,eng:null,fb:null,set:null,t0:0,wrongU:null,engFail:false,base:null,stage:'move',q:null,qTry:0,qOk:null,qMsg:null,qMiss:null,lastTry:null,ex:null,cv:null,B:null,timer:null,deadline:0,showing:false};
 function resetTrainer(){clearInterval(TR.timer);clearTimeout(TR.backT);clearTimeout(TR.cvT);Object.assign(TR,{p:null,hints:0,tries:0,done:false,res:null,checking:false,fb:null,wrongU:null,engFail:false,base:null,stage:'move',q:null,qTry:0,qOk:null,qMsg:null,ex:null,cv:null,timer:null,deadline:0,showing:false})}
 LAL.resetTrainer=resetTrainer;LAL.trainerIdle=()=>S.ui.tsub==='revisao'||(S.ui.tsub==='derrotas'&&!TR.set)||(S.ui.tsub==='finais'?!AC.L:!TR.p);
 const timeLimit=p=>p.o.n?Math.min(90,25+15*p.o.n):45;
@@ -142,19 +142,19 @@ function question(p){
  if(lv===2?!difficult(p):lv===1&&S.train[p.id]&&!difficult(p))return null;/* revisões vão direto ao lance; no nível avançado só as difíceis têm pergunta; no nível base, todas */
  const me=o.fen.split(' ')[1],op=me==='w'?'b':'w';const F=LAL.features(o.fen,o.bu);if(!F)return null;
  const G=LAL.grid(o.fen);const T=LAL.threats(o.fen);
- if(T.mate)return{t:'Qual é a principal ameaça do adversário? Toque na peça dele que poderia dar xeque-mate.',ans:[T.mate.from],why:`${nmA(T.mate.t)[0].toUpperCase()+nmA(T.mate.t).slice(1)} adversári${/^a /.test(nmA(T.mate.t))?'a':'o'} ameaça xeque-mate. Antes de qualquer plano, é preciso resolver isso.`};
- const own=LAL.hanging(G,me);if(own.length&&F.saves)return{t:'Uma das suas peças está em perigo. Toque nela.',ans:own.map(h=>h.sq),why:`${nmA(own[0].t)[0].toUpperCase()+nmA(own[0].t).slice(1)} está ${own[0].free?'sem defesa':'atacad'+(/^a /.test(nmA(own[0].t))?'a':'o')+' por uma peça de menor valor'}.`};
- const opp=LAL.hanging(G,op);if(opp.length&&F.cap&&F.freeCap)return{t:'Existe uma peça adversária sem proteção suficiente. Qual é?',ans:opp.map(h=>h.sq),why:`${nmA(opp[0].t)[0].toUpperCase()+nmA(opp[0].t).slice(1)} adversári${/^a /.test(nmA(opp[0].t))?'a':'o'} pode ser capturad${/^a /.test(nmA(opp[0].t))?'a':'o'} sem perda.`};
- if(F.fork)return{t:'Existe uma tática aqui: duas peças adversárias podem ser atacadas ao mesmo tempo. Toque em uma delas.',ans:F.targets.map(x=>x.sq),why:`Um único lance ataca ${F.targets.slice(0,2).map(x=>x.t==='k'?'o rei':nmA(x.t)).join(' e ')}.`};
- if(F.pin)return{t:'Uma peça adversária pode ficar presa (cravada). Qual?',ans:[F.pin.sq],why:`${nmA(F.pin.t)[0].toUpperCase()+nmA(F.pin.t).slice(1)} está na mesma linha de ${F.pin.behind==='k'?'o rei':nmA(F.pin.behind)}.`};
- if(o.n)return{t:`Existe mate forçado em ${o.n}. Com qual peça você começaria? Toque nela.`,ans:[o.bu.slice(0,2)],why:`O primeiro lance é com ${nmA(F.t)}.`};
- if(F.develop||F.castle)return{t:'Qual peça deveria entrar no jogo agora? Toque nela.',ans:[o.bu.slice(0,2)],why:F.castle?'O rei: está na hora do roque.':`${nmA(F.t)[0].toUpperCase()+nmA(F.t).slice(1)} ainda está na posição inicial.`};
+ if(T.mate)return{g:'Encontre a ameaça do adversário',t:'Qual é a principal ameaça do adversário? Toque na peça dele que poderia dar xeque-mate.',ans:[T.mate.from],why:`${nmA(T.mate.t)[0].toUpperCase()+nmA(T.mate.t).slice(1)} adversári${/^a /.test(nmA(T.mate.t))?'a':'o'} ameaça xeque-mate. Antes de qualquer plano, é preciso resolver isso.`};
+ const own=LAL.hanging(G,me);if(own.length&&F.saves)return{g:'Encontre a sua peça em perigo',t:'Uma das suas peças está em perigo. Toque nela.',ans:own.map(h=>h.sq),why:`${nmA(own[0].t)[0].toUpperCase()+nmA(own[0].t).slice(1)} está ${own[0].free?'sem defesa':'atacad'+(/^a /.test(nmA(own[0].t))?'a':'o')+' por uma peça de menor valor'}.`};
+ const opp=LAL.hanging(G,op);if(opp.length&&F.cap&&F.freeCap)return{g:'Encontre a peça adversária sem proteção',t:'Existe uma peça adversária sem proteção suficiente. Qual é?',ans:opp.map(h=>h.sq),why:`${nmA(opp[0].t)[0].toUpperCase()+nmA(opp[0].t).slice(1)} adversári${/^a /.test(nmA(opp[0].t))?'a':'o'} pode ser capturad${/^a /.test(nmA(opp[0].t))?'a':'o'} sem perda.`};
+ if(F.fork)return{g:'Encontre o alvo de um ataque duplo',t:'Existe uma tática aqui: duas peças adversárias podem ser atacadas ao mesmo tempo. Toque em uma delas.',ans:F.targets.map(x=>x.sq),why:`Um único lance ataca ${F.targets.slice(0,2).map(x=>x.t==='k'?'o rei':nmA(x.t)).join(' e ')}.`};
+ if(F.pin)return{g:'Encontre a peça que pode ser cravada',t:'Uma peça adversária pode ficar presa (cravada). Qual?',ans:[F.pin.sq],why:`${nmA(F.pin.t)[0].toUpperCase()+nmA(F.pin.t).slice(1)} está na mesma linha de ${F.pin.behind==='k'?'o rei':nmA(F.pin.behind)}.`};
+ if(o.n)return{g:'Com qual peça começa o mate?',t:`Existe mate forçado em ${o.n}. Com qual peça você começaria? Toque nela.`,ans:[o.bu.slice(0,2)],why:`O primeiro lance é com ${nmA(F.t)}.`};
+ if(F.develop||F.castle)return{g:'Qual peça deve entrar no jogo?',t:'Qual peça deveria entrar no jogo agora? Toque nela.',ans:[o.bu.slice(0,2)],why:F.castle?'O rei: está na hora do roque.':`${nmA(F.t)[0].toUpperCase()+nmA(F.t).slice(1)} ainda está na posição inicial.`};
  return null;
 }
 function answerQ(sq){
  const q=TR.q;if(!q||TR.stage!=='ask'||TR.qOk!=null)return;const ok=q.ans.includes(sq);TR.qTry++;
  if(ok){TR.qOk=TR.qTry===1;TR.qMsg={mood:'comemora',t:`Isso! ${q.why}`}}
- else if(TR.qTry===1){const pc=pcAt(TR.p.o.fen,sq);TR.qMsg={mood:'pensa',t:`${pc?'Não é '+nmA(pc.t)+'.':'Essa casa está vazia.'} Olhe de novo. ${q.t}`}}
+ else if(TR.qTry===1){TR.qMiss=sq;const pc=pcAt(TR.p.o.fen,sq);TR.qMsg={mood:'pensa',t:`${pc?'Não é '+nmA(pc.t)+'.':'Essa casa está vazia.'} Olhe de novo. ${q.t}`}}
  else{TR.qOk=false;TR.qMsg={mood:'explica',t:`A resposta está destacada no tabuleiro. ${q.why}`}}
  drawTrainer();
 }
@@ -184,7 +184,7 @@ function consequence(fenAfter,pv){
 async function tryMove(u){
  const p=TR.p,o=p.o;if(TR.done||TR.checking||TR.stage!=='move')return;
  const ch=new Chess(o.fen);const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(!m)return;
- const uu=m.from+m.to+(m.promotion||'');const ms=Date.now()-TR.t0;TR.showing=true;
+ const uu=m.from+m.to+(m.promotion||'');const ms=Date.now()-TR.t0;TR.showing=true;TR.lastTry=uu;
  const finish=(ok,extra)=>{TR.done=true;TR.stage='done';clearInterval(TR.timer);TR.flash=ok?'ok':'no';const k=ok?(TR.tries?'second':TR.hints?'hint':'first'):'fail';TR.res={ok,u:uu,san:m.san,k,ms,...extra};grade(p,k,{ms,hints:TR.hints,tries:TR.tries+(ok?0:1)});startCv();drawTrainer()};
  if(uu===o.bu){finish(true,{why:'É exatamente a ideia que a posição pedia.',myPv:o.pv&&o.pv[0]===o.bu?o.pv:[o.bu]});return}
  if(ch.in_checkmate()){finish(true,{alt:true,why:'Xeque-mate imediato.',myPv:[uu]});return}
@@ -242,19 +242,33 @@ function cvCaption(){const C=TR.cv;const L=C.lines[C.mode];const x=L[C.i];const 
 /* ================= telas do treino ================= */
 function ctxLine(p){
  const o=p.o,g=p.g;const me=o.fen.split(' ')[1];let st='';
- if(p.a&&p.a.ev&&p.a.ev[o.i]!=null){const w=LAL.wpW(p.a.ev[o.i]);const m=me==='w'?w:100-w;st=m>=80?'Você estava ganhando.':m>=60?'Você estava melhor.':m>40?'A posição estava equilibrada.':m>20?'Você estava pior.':'A posição já era difícil.'}
- return `<span class="tctx-g">Partida contra ${esc(g.opp)} · ${fdate(g.ts)} · você de ${me==='w'?'brancas':'pretas'} · lance ${o.fen.split(' ')[5]}. ${st}</span>${TR.src==='sessao'&&LAL.planWhy&&LAL.planWhy(p.id)?`<br><span class="ttag">${esc(LAL.planWhy(p.id))}</span>`:''}`;
+ if(p.a&&p.a.ev&&p.a.ev[o.i]!=null){const w=LAL.wpW(p.a.ev[o.i]);const m=me==='w'?w:100-w;st=m>=80?'você estava ganhando':m>=60?'você estava melhor':m>40?'posição equilibrada':m>20?'você estava pior':'a posição já era difícil'}
+ return `Da sua partida contra ${esc(g.opp)} (${fdate(g.ts)}) · de ${me==='w'?'brancas':'pretas'} · lance ${o.fen.split(' ')[5]}${st?' · '+st:''}`;
+}
+/* ================= mesa de aprendizado =================
+   atividade e progresso → etapa → objetivo → tabuleiro → controles da etapa → balão do treinador → próxima etapa */
+function activity(p,src){
+ if(src==='sessao'){const w=LAL.planWhy?LAL.planWhy(p.id):'';return w||'Treino de hoje'}
+ if(src==='livre'){const t=TEMAS.find(x=>x[0]===S.ui.tema);return 'Por tema · '+(t?t[1]:'Todas')}
+ if(TR.set)return `${TR.set.title} · contra ${TR.set.opp}`;return 'Treino';
 }
 function trainerHTML(p,ctx){
- const o=p.o,turn=o.fen.split(' ')[1]==='w'?'Brancas':'Pretas';
- return `<div class="tr trn">
-  <div class="tb">${ctx.bar||''}<div class="bstage" id="tbs"><div id="tbd"></div></div>
-   <div class="tturn"><span class="side-dot ${o.fen.split(' ')[1]}"></span><b>${turn} jogam</b><span class="ttag">${o.n?`mate em ${o.n}`:PH[o.ph].toLowerCase()}</span><span class="tclock" id="tclock" hidden></span></div>
-   <div id="tcv"></div></div>
-  <div class="tinfo"><div class="tctx sm mut">${ctx.head||''}${ctxLine(p)}</div><div id="tq" aria-live="polite"></div>
-   <form id="tmv" class="tmv" autocomplete="off"><label class="sr" for="tmvI">Digitar lance</label><input class="f" id="tmvI" placeholder="Ou digite o lance (ex.: Cf3)" autocapitalize="none" spellcheck="false" enterkeyhint="go"><button class="btn sm" type="submit">Jogar</button></form></div>
-  <div class="tact"><div id="tfb" aria-live="polite"></div><div class="tbtns" id="tact"></div></div>
-  <div class="texp" id="texp" hidden></div></div>`;
+ const o=p.o,me=o.fen.split(' ')[1];
+ return `<section class="mesa" id="mesa" aria-label="Exercício">
+  <div class="mesa-r">
+   <header class="mesa-top">${ctx.why?`<details class="mesa-why planintro"${innerWidth>860?' open':''}><summary><span class="mesa-k">${esc(ctx.whyShort||activity(p,TR.src))}</span><span class="mesa-wl">por quê?</span>${ctx.n?`<span class="mesa-n num">${esc(ctx.n)}</span>`:''}</summary><div class="mesa-wx">${ctx.why}</div></details>`:`<div class="mesa-act"><span class="mesa-k">${esc(activity(p,TR.src))}</span>${ctx.n?`<span class="mesa-n num">${esc(ctx.n)}</span>`:''}</div>`}${ctx.bar||''}
+    <ol class="mesa-steps" id="tsteps" aria-label="Etapas do exercício"><li data-s="ask">Observar</li><li data-s="move">Jogar</li><li data-s="done">Entender</li></ol></header>
+   <h2 class="mesa-goal" id="tgoal"></h2>
+   <p class="mesa-ctx">${ctxLine(p)}</p>
+  </div>
+  <div class="mesa-l">
+   <div class="mesa-board"><div class="bstage" id="tbs"><div id="tbd"></div></div></div>
+   <div class="mesa-turn"><span class="side-dot ${me}"></span><span>${me==='w'?'Brancas':'Pretas'} jogam</span><span class="ttag">${o.n?`mate em ${o.n}`:PH[o.ph].toLowerCase()}</span><span class="tclock" id="tclock" hidden></span></div>
+   <div class="mesa-ctl" id="tctl"></div>
+   <form id="tmv" class="tmv" autocomplete="off" hidden><label class="sr" for="tmvI">Digitar lance</label><input class="f" id="tmvI" placeholder="Digite o lance (ex.: Cf3)" autocapitalize="none" spellcheck="false" enterkeyhint="go"><button class="btn sm" type="submit">Jogar</button></form>
+  </div>
+  <div class="mesa-q" id="tq" aria-live="polite"></div>
+ </section>`;
 }
 function boardFor(){
  if(TR.B&&document.contains(TR.B.root))return TR.B;
@@ -263,51 +277,68 @@ function boardFor(){
   onPick:sq=>answerQ(sq)});
  return TR.B;
 }
+const moreMenu=items=>`<details class="more"><summary class="icon-btn" aria-label="Mais opções">⋯</summary><div class="more-m" role="menu">${items.join('')}</div></details>`;
+/* ajuda progressiva: pista → outra pista → solução */
+function helpLadder(){const h=TR.hints;const lab=['Pista','Outra pista','Ver solução'][Math.min(h,2)];
+ return `<div class="help" role="group" aria-label="Ajuda, passo ${h} de 3"><button class="btn" data-tr="${h>=2?'show':'hint'}">${ico('bulb')}${lab}</button><span class="help-d" aria-hidden="true">${[0,1,2].map(k=>`<i class="${k<h?'on':''}"></i>`).join('')}</span>${TR.engFail&&h<2?'<button class="btn ghost sm" data-tr="show">Ver solução</button>':''}</div>`}
 function drawTrainer(){
  const p=TR.p;if(!p||!$('#tbd'))return;const o=p.o,me=o.fen.split(' ')[1];const B=boardFor();
- /* tabuleiro */
- if(TR.stage==='ask')B.set({fen:o.fen,interactive:TR.qOk==null,pick:TR.qOk==null,arrows:[],last:[],marks:TR.qOk!=null?TR.q.ans:[]});
- else if(TR.stage==='explore'){const X=TR.ex;const f=X.i?X.line[X.i-1].fen:o.fen;const lm=X.i?X.line[X.i-1].u:null;B.set({fen:f,interactive:true,pick:false,color:'both',arrows:[],marks:[],last:lm?[lm.slice(0,2),lm.slice(2,4)]:[]})}
- else if(TR.stage==='done'){const C=TR.cv;const L=C.lines[C.mode];const x=L[Math.min(C.i,L.length-1)];B.set({fen:x.fen,interactive:false,pick:false,arrows:C.i===0?[[o.bu,C.mode==='best'?'g':'b']]:[],marks:[],last:x.u?[x.u.slice(0,2),x.u.slice(2,4)]:[]})}
- else if(!TR.showing&&!TR.checking){const mk=[];if(TR.hints>=2)mk.push(o.bu.slice(0,2));if(TR.hints>=3)mk.push(o.bu.slice(2,4));B.set({fen:o.fen,interactive:true,pick:false,color:me,arrows:TR.wrongU?[[TR.wrongU,'r']]:[],marks:mk,last:[]})}
- else B.set({interactive:false});
+ const stepK=TR.stage==='ask'?'ask':TR.done?'done':'move';
+ $('#mesa').dataset.stage=TR.stage;document.querySelectorAll('#tsteps li').forEach(li=>{const k=['ask','move','done'];const a=k.indexOf(li.dataset.s),b=k.indexOf(stepK);li.className=a<b?'past':a===b?'cur':'';if(a===b)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current')});
+ if(!TR.q)$('#tsteps li[data-s=ask]')?.classList.add('skip');
+ /* tabuleiro: feedback no próprio tabuleiro */
+ if(TR.stage==='ask'){const bd=TR.qOk!=null?TR.q.ans.map(sq=>[sq,TR.qMsg&&TR.qMsg.mood==='comemora'?'ok':'q']):(TR.qMiss?[[TR.qMiss,'no']]:[]);B.set({fen:o.fen,interactive:TR.qOk==null,pick:TR.qOk==null,arrows:[],last:[],marks:TR.qOk!=null?TR.q.ans:[],badges:bd})}
+ else if(TR.stage==='explore'){const X=TR.ex;const f=X.i?X.line[X.i-1].fen:o.fen;const lm=X.i?X.line[X.i-1].u:null;B.set({fen:f,interactive:true,pick:false,color:'both',arrows:[],marks:[],badges:[],last:lm?[lm.slice(0,2),lm.slice(2,4)]:[]})}
+ else if(TR.stage==='done'){const C=TR.cv;const L=C.lines[C.mode];const x=L[Math.min(C.i,L.length-1)];const r=TR.res;
+  const bd=C.i===1&&x.u?[[x.u.slice(2,4),C.mode==='best'?'ok':r.ok?'ok':'no']]:[];
+  B.set({fen:x.fen,interactive:false,pick:false,arrows:C.i===0?[[o.bu,C.mode==='best'?'g':'b']]:[],marks:[],badges:bd,last:x.u?[x.u.slice(0,2),x.u.slice(2,4)]:[]})}
+ else if(!TR.showing&&!TR.checking){const mk=[];if(TR.hints>=2)mk.push(o.bu.slice(0,2));B.set({fen:o.fen,interactive:true,pick:false,color:me,arrows:TR.wrongU?[[TR.wrongU,'r']]:[],marks:mk,badges:TR.wrongU?[[TR.wrongU.slice(2,4),'no']]:[],last:[]})}
+ else B.set({interactive:false,badges:TR.showing&&TR.lastTry?[[TR.lastTry.slice(2,4),TR.checking?'q':'no']]:[]});
  const st=$('#tbs');if(TR.flash){const f=TR.flash;TR.flash=null;st.classList.remove('flash-ok','flash-no');void st.offsetWidth;st.classList.add('flash-'+f);if(navigator.vibrate&&matchMedia('(pointer:coarse)').matches)try{navigator.vibrate(f==='ok'?20:[30,40,30])}catch(e){}}
- const tq=$('#tq'),fb=$('#tfb'),ac=$('#tact'),ex=$('#texp'),form=$('#tmv'),cv=$('#tcv');form.hidden=TR.stage!=='move';
+ const goal=$('#tgoal'),q=$('#tq'),ctl=$('#tctl'),form=$('#tmv');form.hidden=!(TR.stage==='move'&&TR.typing&&!TR.checking);
  /* relógio do treino com tempo */
  const ck=$('#tclock');ck.hidden=!(TR.deadline&&TR.stage==='move');clearInterval(TR.timer);
  if(TR.deadline&&TR.stage==='move'){const tick=()=>{const left=Math.max(0,Math.ceil((TR.deadline-Date.now())/1000));ck.textContent=`${left} s`;ck.classList.toggle('low',left<=10);if(left<=0&&!TR.done&&!TR.checking){clearInterval(TR.timer);showSolution(true)}};tick();TR.timer=setInterval(tick,500)}
- cv.innerHTML='';
- /* etapa 1: pergunta */
+ const skipItem=`<button role="menuitem" data-tr="skip">Pular esta posição</button>`;
+ /* etapa 1: observar */
  if(TR.stage==='ask'){
-  tq.innerHTML=LAL.coach(TR.qMsg?TR.qMsg.mood:'apresenta',TR.qMsg?TR.qMsg.t:TR.q.t,{title:TR.qMsg?'':'Antes do lance',force:true});
-  fb.innerHTML='';ac.innerHTML=TR.qOk!=null?`<button class="btn pri" data-tr="tomove">Agora encontre o melhor lance</button>`:`<button class="btn ghost" data-tr="skipq">Pular a pergunta</button>`;ex.hidden=true;return}
+  goal.textContent=TR.q.g||'Observe a posição';
+  q.innerHTML=LAL.bubble({mood:TR.qMsg?TR.qMsg.mood:'apresenta',text:TR.qMsg?TR.qMsg.t:TR.q.t,
+   actions:TR.qOk!=null?`<button class="btn pri" data-tr="tomove">Agora, o lance ${ico('next','',16)}</button>`:`<button class="btn ghost sm" data-tr="skipq">Pular a pergunta</button>`});
+  ctl.innerHTML='';return}
+ /* explorar */
  if(TR.stage==='explore'){const X=TR.ex;
-  tq.innerHTML=LAL.coach('pensa',TR.done?'Teste outras ideias. O motor avalia cada posição.':'Mova as peças dos dois lados para testar ideias. Nada aqui conta como resposta.',{force:true});
-  fb.innerHTML=TR.done?'<div class="sm mut" id="txev">Avaliando…</div>':'';
-  cv.innerHTML=`<div class="cvbar" role="group" aria-label="Explorar"><button class="icon-btn" data-tr="exundo" aria-label="Desfazer" ${X.i?'':'disabled'}>↶</button><button class="icon-btn" data-tr="exredo" aria-label="Refazer" ${X.i<X.line.length?'':'disabled'}>↷</button><button class="btn sm ghost" data-tr="exreset">Voltar à posição</button></div>`;
-  ac.innerHTML=`<button class="btn pri" data-tr="exback">${TR.done?'Voltar à explicação':'Voltar a responder'}</button>`;ex.hidden=true;
-  if(TR.done){const f=X.i?X.line[X.i-1].fen:o.fen;clearTimeout(TR.exT);TR.exT=setTimeout(async()=>{try{const eng=await engineFor();const e=await evalPos(eng,f,12);const el=$('#txev');if(el&&TR.stage==='explore')el.outerHTML=`<div id="txev">${LAL.posText(f,e,me)}</div>`}catch(err){const el=$('#txev');if(el)el.textContent='Não foi possível avaliar agora.'}},150)}
+  goal.textContent=TR.done?'Teste outras ideias':'Explore antes de responder';
+  q.innerHTML=LAL.bubble({mood:'pensa',text:TR.done?'Mova as peças dos dois lados. Eu avalio cada posição.':'Mova as peças dos dois lados para testar ideias. Nada aqui conta como resposta.',html:false,actions:TR.done?'<span class="sm mut" id="txev">Avaliando…</span>':''});
+  ctl.innerHTML=`<div class="ctl-g" role="group" aria-label="Explorar"><button class="icon-btn" data-tr="exundo" aria-label="Desfazer" ${X.i?'':'disabled'}>↶</button><button class="icon-btn" data-tr="exredo" aria-label="Refazer" ${X.i<X.line.length?'':'disabled'}>↷</button><button class="btn ghost sm" data-tr="exreset">Posição inicial</button></div><button class="btn pri" data-tr="exback">${TR.done?'Voltar à explicação':'Voltar a responder'}</button>`;
+  if(TR.done){const f=X.i?X.line[X.i-1].fen:o.fen;clearTimeout(TR.exT);TR.exT=setTimeout(async()=>{try{const eng=await engineFor();const e=await evalPos(eng,f,12);const el=$('#txev');if(el&&TR.stage==='explore')el.outerHTML=`<span id="txev" class="sm">${LAL.posText(f,e,me)}</span>`}catch(err){const el=$('#txev');if(el)el.textContent='Não foi possível avaliar agora.'}},150)}
   return}
- if(TR.checking){fb.innerHTML='<div class="fb wait">Conferindo o seu lance…</div>';ac.innerHTML='';return}
- /* etapa 2: lance */
+ /* etapa 2: jogar */
  if(!TR.done){
-  tq.innerHTML=TR.fb?LAL.coach(TR.fb.kind==='engine'?'pensa':'pensa',TR.fb.t,{force:true}):(TR.qOk!=null||TR.qMsg?'':`<h2 class="tq-h">${o.n?'Encontre o caminho mais rápido para o mate':'Encontre o melhor lance'}</h2><p class="sm mut" style="margin:4px 0 0">${esc(o.tags[0]?TAGS[o.tags[0]].q:'Quais são as ameaças dos dois lados?')}</p>`)||`<h2 class="tq-h">${o.n?'Agora, o mate mais rápido':'Agora, o melhor lance'}</h2><p class="sm mut" style="margin:4px 0 0">Mova a peça no tabuleiro: toque ou arraste.</p>`;
-  let h='';if(TR.fb&&TR.fb.tech)h+=`<details class="tech"><summary>Detalhes técnicos</summary><p>${esc(TR.fb.tech)}</p></details>`;
-  if(TR.hints)h+=`<div class="hints">${[1,2,3].filter(l=>l<=TR.hints).map(l=>`<div class="hint">${ico('bulb','',16)}<span>${esc(LAL.hint(o,l))}</span></div>`).join('')}</div>`;
-  fb.innerHTML=h;
-  ac.innerHTML=`${TR.hints<3?`<button class="btn" data-tr="hint">${ico('bulb')}${['Dica','Mais uma dica','Última dica'][TR.hints]}</button>`:''}<button class="btn ghost" data-tr="explore">Explorar</button><button class="btn ghost" data-tr="show">Solução</button><button class="btn ghost" data-tr="skip">Pular</button>`;
-  ex.hidden=true;return}
- /* etapa 3: resultado, consequência e explicação */
+  goal.textContent=o.n?`Encontre o mate em ${o.n}`:'Encontre o melhor lance';
+  if(TR.checking){q.innerHTML=LAL.bubble({mood:'pensa',text:'Conferindo o seu lance…'});ctl.innerHTML=`<div class="help"><button class="btn" disabled>${ico('bulb')}Pista</button></div>`;return}
+  const hintTxt=TR.hints?LAL.hint(o,TR.hints):'';
+  let mood='explica',text,tech='';
+  if(TR.fb){mood=TR.fb.kind==='engine'?'pensa':'alerta';text=TR.fb.t;tech=TR.fb.tech||''}
+  else if(TR.hints){mood='explica';text=hintTxt}
+  else text=TR.qOk!=null?'Agora jogue no tabuleiro: toque na peça e depois na casa, ou arraste.':(o.tags[0]?TAGS[o.tags[0]].q:'Quais são as ameaças dos dois lados?');
+  const prevHints=TR.fb&&TR.hints?`<p class="cbub-h">${ico('bulb','',14)}${esc(hintTxt)}</p>`:'';
+  q.innerHTML=LAL.bubble({mood,title:TR.fb?'':TR.hints?`Pista ${TR.hints} de 2`:'',text:esc(text)+prevHints,html:true,more:tech?`<p class="sm">${esc(tech)}</p>`:'',moreLabel:'Detalhes técnicos'});
+  ctl.innerHTML=`${helpLadder()}<button class="icon-btn" data-tr="explore" aria-label="Explorar a posição" title="Explorar">${ico('target')}</button>${moreMenu([`<button role="menuitem" data-tr="type">${TR.typing?'Esconder o campo de lance':'Digitar o lance'}</button>`,skipItem])}`;
+  return}
+ /* etapa 3: entender */
  const r=TR.res;const s=S.train[p.id];const C=TR.cv;const L=C.lines[C.mode];
  const mood=r.ok?(r.k==='first'?'comemora':'orgulho'):r.k==='engine'?'pensa':'incentiva';
- const headTxt=r.ok?(r.alt?`Também resolve! ${r.why}`:r.k==='first'?`${LAL.coachSay('bom')}`:`Certo! ${r.why}`):r.show?(r.timeout?'O tempo acabou. Veja a ideia no tabuleiro.':'Esta é a ideia da posição. Avance no tabuleiro para ver.'):`${r.why} ${LAL.coachSay('erro')}`;
- tq.innerHTML=LAL.coach(mood,headTxt,{force:true,title:r.ok?KLABEL[r.k][0].toUpperCase()+KLABEL[r.k].slice(1):''});
- cv.innerHTML=`<div class="cvbar" role="group" aria-label="Ver a consequência">${C.lines.mine?`<div class="seg sm" role="tablist"><button role="tab" data-cv="mine" aria-selected="${C.mode==='mine'}">Seu lance</button><button role="tab" data-cv="best" aria-selected="${C.mode==='best'}">Melhor ideia</button></div>`:''}<button class="icon-btn" data-tr="cvprev" aria-label="Lance anterior" ${C.i?'':'disabled'}>${ico('prev')}</button><button class="icon-btn" data-tr="cvnext" aria-label="Próximo lance" ${C.i<L.length-1?'':'disabled'}>${ico('next')}</button></div><p class="cvcap">${esc(cvCaption())}</p>`;
- fb.innerHTML=`${r.tech?`<details class="tech"><summary>Detalhes técnicos</summary><p>${esc(r.tech)}</p></details>`:''}<p class="sm faint" style="margin:6px 0 0">${r.ms!=null?`Tempo: ${fmt(r.ms/1000,0)} s · `:''}Próxima revisão: ${s&&r.k!=='engine'?nextTxt(s.due):'quando você quiser'}.</p>`;
- const X=LAL.explainMove(o);
- ex.hidden=false;ex.innerHTML=`<h3>Sobre esta posição</h3>${LAL.explainHTML(X)}${X.motifs&&X.motifs.length?`<p class="sm" style="margin:8px 0 0">${X.motifs.map(m=>`<span class="tag n">${esc(LAL.MOTIF[m])}</span>`).join(' ')}</p>`:''}`;
- ac.innerHTML=`<button class="btn pri" data-tr="next">Próxima posição</button><button class="btn ghost" data-tr="explore">Testar outra ideia</button><a class="btn ghost" href="#partida/${keyOf(p.g.key)}/${o.i}">Ver na partida</a>`;
- setTimeout(()=>{const b=$('[data-tr=next]');b&&!document.activeElement?.closest('#tbd,#tcv')&&b.focus({preventScroll:true})},30);
+ goal.textContent=r.ok?(r.k==='first'?'Resolvido de primeira':r.k==='hint'?'Resolvido com pista':'Resolvido na segunda tentativa'):r.k==='engine'?'Lance não conferido':r.timeout?'O tempo acabou':'Veja a ideia';
+ const headTxt=r.ok?(r.alt?`Também resolve! ${r.why}`:r.k==='first'?LAL.coachSay('bom'):`Certo! ${r.why}`):r.show?(r.timeout?'Veja a ideia no tabuleiro: avance os lances abaixo.':'Esta é a ideia da posição. Avance os lances abaixo do tabuleiro.'):`${r.why} ${LAL.coachSay('erro')}`;
+ const X=LAL.explainMove(o);const tg=o.tags[0];const skill=tg?TAGS[tg].n:'';
+ const more=`${LAL.explainHTML(X)}${X.motifs&&X.motifs.length?`<p class="sm" style="margin:8px 0 0">${X.motifs.map(m=>`<span class="tag n">${esc(LAL.MOTIF[m])}</span>`).join(' ')}</p>`:''}${r.tech?`<details class="tech"><summary>Números do motor</summary><p>${esc(r.tech)}</p></details>`:''}<p class="sm faint" style="margin:8px 0 0">${r.ms!=null?`Tempo: ${fmt(r.ms/1000,0)} s · `:''}Próxima revisão: ${s&&r.k!=='engine'?nextTxt(s.due):'quando você quiser'}.</p>`;
+ const last=TR.set&&TR.set.ids.filter(id=>!(id in TR.set.res)&&id!==p.id).length===0;
+ const cmp=C.lines.mine?`<div class="seg sm cmp" role="tablist" aria-label="Comparar"><button role="tab" data-cv="mine" aria-selected="${C.mode==='mine'}">Seu lance</button><button role="tab" data-cv="best" aria-selected="${C.mode==='best'}">Melhor ideia</button></div>`:'';
+ q.innerHTML=LAL.bubble({mood,text:`${headTxt}${skill?` <span class="cbub-skill">Ponto que você está treinando: ${esc(skill.toLowerCase())}.</span>`:''}`,html:true,more,moreLabel:'Por quê? Ver a explicação',open:innerWidth>860,
+  actions:`${cmp}<button class="btn ghost sm" data-tr="explore">${ico('target','',16)}Testar outra ideia</button>${TR.src==='derrota'&&tg?`<button class="btn ghost sm" data-tema="${tg}" data-tsub="livre">Treinar ${esc(TAGS[tg].n.toLowerCase())}</button>`:''}`});
+ ctl.innerHTML=`<div class="ctl-g" role="group" aria-label="Avançar a linha"><button class="icon-btn" data-tr="cvprev" aria-label="Lance anterior" ${C.i?'':'disabled'}>${ico('prev')}</button><button class="icon-btn" data-tr="cvnext" aria-label="Próximo lance" ${C.i<L.length-1?'':'disabled'}>${ico('next')}</button></div>${moreMenu([`<a role="menuitem" href="#partida/${keyOf(p.g.key)}/${o.i}">Ver na partida</a>`])}<button class="btn pri" data-tr="next">${last?'Concluir':'Próxima'} ${ico('next','',16)}</button><p class="cvcap" aria-live="polite">${esc(cvCaption())}</p>`;
+ setTimeout(()=>{const b=$('[data-tr=next]');b&&!document.activeElement?.closest('#tbd,#tctl')&&b.focus({preventScroll:true})},30);
 }
 
 /* lance digitado: aceita notação inglesa (Nf3), portuguesa (Cf3) ou coordenadas (g1f3) */
@@ -333,7 +364,7 @@ function runSet(head){
   if(G.kind==='derrota'&&g)return head+lossDone(g,ok,G.ids.length);
   if(G.title==='Posições parecidas')return head+`<div class="card empty"><h3>Posições parecidas concluídas</h3><p>${ok} de ${G.ids.length} certas. Elas entram na sua revisão espaçada.</p><button class="btn pri" data-tsub="sessao">Voltar ao treino de hoje</button></div>`;
   return head+`<div class="card empty"><h3>Posições da partida contra ${esc(G.opp)} concluídas</h3><p>${ok} de ${G.ids.length} certas. Elas voltam para revisão nos próximos dias.</p><button class="btn pri" data-tsub="sessao">Voltar ao treino de hoje</button></div>`}
- return head+trainerHTML(TR.p,{head:`${G.title} · ${G.ids.indexOf(TR.p.id)+1} de ${G.ids.length} · `,bar:setBar(G)});
+ return head+trainerHTML(TR.p,{n:`${G.ids.indexOf(TR.p.id)+1} de ${G.ids.length}`,bar:setBar(G)});
 }
 VIEWS.treino=function(){
  if(S.ui.tsub==='jogo'&&!(TR.set&&TR.set.kind==='jogo'))S.ui.tsub='sessao';
@@ -350,7 +381,7 @@ VIEWS.treino=function(){
   const chips=`<div class="chips tchips">${TEMAS.map(([k,n])=>{const c=all.filter(p=>temaOk(p,k)).length;return k==='dificeis'&&!c?'':`<button class="chip" data-tema="${k}" data-tsub="livre" aria-pressed="${S.ui.tema===k}">${n} <span class="faint">${c}</span></button>`}).join('')}<button class="chip" data-timed aria-pressed="${!!S.ui.timed}">Com relógio</button></div>`;
   if(!TR.p||TR.src!=='livre'){const p=pickFree();if(p)load(p,'livre')}
   if(!TR.p)return head+chips+`<div class="card empty"><h3>${S.ui.tema==='dificeis'?'Nenhuma posição difícil pendente':'Tudo revisado neste tema'} ${ico('check','',18)}</h3><p>As próximas revisões chegam conforme os intervalos. Escolha outro tema ou volte amanhã.</p></div>`;
-  return head+chips+trainerHTML(TR.p,{head:S.ui.tema==='dificeis'?'Difícil · ':''});
+  return head+chips+trainerHTML(TR.p,{});
  }
  const s=ensureSession();const info=sessionInfo();const L=S.log[day(Date.now())]||{n:0,ok:0};const st=streak();
  const kpis=`<div class="grid g4 kpis"><div class="card kpi"><div class="l">Sessão de hoje</div><div class="v num">${info.done}/${info.total}</div><span class="sm mut">${info.mins}</span></div><div class="card kpi"><div class="l">De primeira hoje</div><div class="v num">${L.n?fmt((L.first||0)/L.n*100)+'%':'–'}</div><span class="sm mut">${L.first||0} de ${L.n} · ${L.ok} certas no total</span></div><div class="card kpi"><div class="l">Sequência</div><div class="v num">${st} ${st===1?'dia':'dias'}</div><span class="sm mut">treinando seguido</span></div><div class="card kpi"><div class="l">Banco de posições</div><div class="v num">${all.length}</div><span class="sm mut">${all.filter(difficult).length} difíceis</span></div></div>`;
@@ -362,10 +393,10 @@ VIEWS.treino=function(){
  }
  const pi=info.done===0&&LAL.planIntro?LAL.planIntro():null;
  /* no celular o motivo do dia fica recolhido para o tabuleiro aparecer inteiro */
- const intro=pi?`<details class="planintro"${innerWidth>860?' open':''}><summary>${S.cfg.coach!==false?LAL.mascot('apresenta',28):''}<span>${esc(pi.short||'Por que estas posições')}</span><span class="sm mut">por quê?</span></summary>${LAL.coach(pi.mood,pi.t+(pi.tip?' '+pi.tip:''),{size:44})}<a class="lnk sm" href="#plano" data-k="psub" data-sub="plano">Ver o plano da semana</a></details>`:'';
- return head+intro+trainerHTML(TR.p,{head:`${s.ids.indexOf(TR.p.id)+1} de ${s.ids.length} · `,bar:`<div class="sessbar" role="img" aria-label="${info.done} de ${info.total}">${info.marks}</div>`})+kpis;
+ const why=pi?`${LAL.bubble({mood:pi.mood,text:pi.t+(pi.tip?' '+pi.tip:'')})}<a class="lnk sm" href="#plano" data-k="psub" data-sub="plano">Ver o plano da semana</a>`:'';
+ return head+trainerHTML(TR.p,{why,whyShort:pi&&pi.short,n:`${s.ids.indexOf(TR.p.id)+1} de ${s.ids.length}`,bar:`<div class="sessbar" role="img" aria-label="${info.done} de ${info.total}">${info.marks}</div>`})+kpis;
 };
-AFTER.treino=()=>{if(S.ui.tsub==='finais'){drawAcademy();return}if(TR.p&&$('#tbd')){drawTrainer();if(matchMedia('(max-height:520px) and (orientation:landscape)').matches)setTimeout(()=>$('.trn')?.scrollIntoView({block:'start'}),30);const f=$('#tmv');f&&f.addEventListener('submit',e=>{e.preventDefault();if(TR.done||TR.checking)return;const i=$('#tmvI');const u=parseTyped(TR.p.o.fen,i.value);if(!u){i.setAttribute('aria-invalid','true');LAL.toast('Lance inválido nesta posição.');return}i.value='';i.removeAttribute('aria-invalid');tryMove(u)})}};
+AFTER.treino=()=>{if(S.ui.tsub==='finais'){drawAcademy();return}if(TR.p&&$('#tbd')){drawTrainer();if(matchMedia('(max-height:520px) and (orientation:landscape)').matches)setTimeout(()=>$('.mesa')?.scrollIntoView({block:'start'}),30);const f=$('#tmv');f&&f.addEventListener('submit',e=>{e.preventDefault();if(TR.done||TR.checking)return;const i=$('#tmvI');const u=parseTyped(TR.p.o.fen,i.value);if(!u){i.setAttribute('aria-invalid','true');LAL.toast('Lance inválido nesta posição.');return}i.value='';i.removeAttribute('aria-invalid');tryMove(u)})}};
 
 /* ================= domínio por tema ================= */
 function revisao(){
@@ -466,7 +497,8 @@ document.addEventListener('click',e=>{
   if(t==='skip'){const s=S.train[TR.p.id];if(s){s.due=Date.now()+30*6e4;kvU('train',S.train)}if(TR.src==='sessao'&&S.sess){if(TR.engFail&&!S.sess.res[TR.p.id]){S.sess.res[TR.p.id]={q:null,ok:null,k:'engine'};}else S.sess.ids=S.sess.ids.filter(id=>id!==TR.p.id).concat(TR.p.id);kvU('sess',S.sess)}if(TR.set&&TR.set.ids.includes(TR.p.id)&&!(TR.p.id in TR.set.res))TR.set.res[TR.p.id]=TR.engFail?null:false}
   resetTrainer();render();window.scrollTo({top:0,behavior:'smooth'});return}
  if(t==='show'){showSolution();return}
- if(t==='hint'){TR.hints=Math.min(3,TR.hints+1);drawTrainer();return}
+ if(t==='hint'){TR.hints=Math.min(2,TR.hints+1);drawTrainer();return}
+ if(t==='type'){TR.typing=!TR.typing;b.closest('details')?.removeAttribute('open');drawTrainer();if(TR.typing)setTimeout(()=>$('#tmvI')?.focus(),30);return}
  if(t==='skipq'||t==='tomove'){startMoveStage();drawTrainer();return}
  if(t==='explore'){clearTimeout(TR.backT);TR.showing=false;TR.stage='explore';TR.ex={line:[],i:0};drawTrainer();return}
  if(t==='exback'){TR.stage=TR.done?'done':'move';TR.ex=null;drawTrainer();return}

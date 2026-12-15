@@ -144,6 +144,8 @@ class Board{
   let o='';const P=sq=>{const [x,y]=sqXY(sq,this.flip);return[x*40+20,y*40+20]};
   this.dests.forEach(d=>{const [x,y]=P(d.to);o+=d.cap?`<circle cx="${x}" cy="${y}" r="17" class="dc"/>`:`<circle cx="${x}" cy="${y}" r="6" class="dd"/>`});
   (st.arrows||[]).forEach(([u,c])=>{if(!u)return;const [ax,ay]=P(u.slice(0,2)),[bx,by]=P(u.slice(2,4));const dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy)||1,ex=bx-dx/L*12,ey=by-dy/L*12;o+=`<line x1="${ax}" y1="${ay}" x2="${ex}" y2="${ey}" class="ar ${c}" marker-end="url(#ah-${c})"/>`});
+  /* marcas de acerto/erro no canto da casa: feedback no próprio tabuleiro, sem cobrir a peça */
+  (st.badges||[]).forEach(([sq,k])=>{if(!sq)return;const [x,y]=P(sq);const cx=x+13,cy=y-13;o+=`<g class="bdg ${k}"><circle cx="${cx}" cy="${cy}" r="8"/>${k==='ok'?`<path d="M${cx-4} ${cy}l3 3 5-6"/>`:k==='no'?`<path d="M${cx-3.5} ${cy-3.5}l7 7M${cx+3.5} ${cy-3.5}l-7 7"/>`:`<text x="${cx}" y="${cy+3.5}" text-anchor="middle">!</text>`}</g>`});
   this.ovL.innerHTML=o;
  }
  /* ----- interação ----- */
@@ -264,6 +266,9 @@ function render(){
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=a.dataset.nav===(S.route.v==='partida'?'partidas':S.route.v);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const m=$('#main');const V=VIEWS[S.route.v]||VIEWS.painel;
  m.innerHTML=V();const after=AFTER[S.route.v];after&&after();
+ /* modo de estudo: no celular, a barra superior sai enquanto há uma mesa de exercício aberta */
+ document.body.classList.toggle('study',!!m.querySelector('.mesa'));
+ {const sb=m.querySelector('.pg-h .seg [aria-selected=true]');if(sb){const sg=sb.parentElement;if(sg.scrollWidth>sg.clientWidth)sg.scrollLeft=sb.offsetLeft-(sg.clientWidth-sb.offsetWidth)/2}}
  setStatus(S.sync.state,S.sync.text||'Pronto',S.sync.p);updBadges();updMe();
 }
 function updMe(){const el=$('#me');if(!el)return;const pr=S.profile||{},av=httpsOnly(pr.avatar);const a=el.querySelector('.av');a.style.backgroundImage=av?`url('${av.replace(/'/g,'%27')}')`:'';a.textContent=av?'':(pr.username||S.user||'?')[0].toUpperCase();el.querySelector('b').textContent=pr.name||pr.username||S.user;el.querySelector('span:not(.av)').textContent='@'+(pr.username||S.user)}

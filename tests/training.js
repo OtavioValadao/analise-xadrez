@@ -14,36 +14,42 @@ const ok=reporter('training');
  const ss=await p.evaluate(()=>{const s=LAL.S.sess;return {n:s.ids.length,focus:s.focus,why:Object.values(s.why||{}),cyc:LAL.S.cycle.ids}});
  const fShare=ss.why.filter(w=>w==='f').length/ss.n;
  ok('plano: sessão do dia escolhida pelas áreas do diagnóstico',ss.focus?ss.cyc.includes(ss.focus)&&fShare>=.4:ss.why.length>0,JSON.stringify({focus:ss.focus,cyc:ss.cyc,f:fShare}));
- const intro=await p.textContent('.planintro').catch(()=>'');
+ const intro=await p.textContent('.mesa-why').catch(()=>'');
  ok('plano: o treinador explica por que a área foi escolhida',/Hoje vamos trabalhar .+ porque/.test(intro)||/Domingo/.test(intro),intro.replace(/\s+/g,' ').slice(0,200));
- ok('plano: cada exercício mostra o motivo',/Foco de hoje|Do seu ciclo|Revisão programada/.test(await p.textContent('.tctx')));
+ ok('plano: cada exercício mostra o motivo',/Foco de hoje|Do seu ciclo|Revisão programada/.test(await p.textContent('.mesa-top')));
 
  /* exercício: pergunta de observação tocando no tabuleiro */
  let s=await TRs(p);
  if(s.stage==='ask'){const wrong=await p.evaluate(()=>{const a=LAL._dbg.TR.q.ans;return ['a1','h8','d4','e5','a8','h1'].find(x=>!a.includes(x))});
   await p.click(`${T} [data-sq=${wrong}]`);await sleep(120);const t1=await p.textContent('#tq');await p.click(`${T} [data-sq=${s.ans[0]}]`);await sleep(120);const t2=await p.textContent('#tq');
   ok('pergunta: erro dá nova chance sem revelar, acerto explica',/Olhe de novo/.test(t1)&&/Isso!/.test(t2),t2.replace(/\s+/g,' ').slice(0,140));
+  ok('mesa: etapa "Observar" marcada e objetivo curto acima do tabuleiro',await p.evaluate(()=>document.querySelector('#tsteps [aria-current=step]')?.dataset.s==='ask'&&document.querySelector('#tgoal').textContent.length>8));
+  ok('mesa: resposta marcada no próprio tabuleiro (✓)',await p.$$eval(`${T} .bdg.ok`,a=>a.length)>=1);
   await p.click('[data-tr=tomove]')}else ok('pergunta: posição sem pergunta (revisão) vai direto ao lance',s.stage==='move');
  /* primeira tentativa certa */
  s=await TRs(p);await playSq(p,T,s.bu);await idle(p);await sleep(300);s=await TRs(p);
  ok('acerto de primeira registrado como "first"',s.done&&s.res.k==='first');
  const tl=await p.evaluate(()=>LAL.S.tlog.slice(-1)[0]);ok('registro guarda tipo, tempo, dicas, origem e motivos táticos',tl.k==='first'&&tl.ms>=0&&tl.h===0&&tl.src==='sessao'&&Array.isArray(tl.mo));
- const exp=await p.textContent('#texp');
- ok('explicação em linguagem humana, sem notação no texto principal',/O que aconteceu|A ideia certa/.test(exp)&&!/\b[KQRBN][a-h][1-8]\b/.test(exp.split('Detalhes técnicos')[0]),exp.replace(/\s+/g,' ').slice(0,160));
+ const exp=await p.textContent('.cbub-mx');
+ ok('explicação em linguagem humana, sem notação no texto principal',/O que aconteceu|A ideia certa/.test(exp)&&!/\b[KQRBN][a-h][1-8]\b/.test(exp.split(/Detalhes técnicos|Números do motor/)[0]),exp.replace(/\s+/g,' ').slice(0,160));
  /* consequências: voltar e avançar lances, alternar "seu lance"/"melhor ideia" */
  const cv0=await p.evaluate(()=>LAL._dbg.TR.cv&&LAL._dbg.TR.cv.i);const nx=await p.$('[data-tr=cvnext]:not([disabled])');if(nx){await nx.click();await sleep(100)}
  ok('consequência: dá para avançar e voltar na linha do lance',cv0!=null&&!!(await p.$('[data-tr=cvprev]')));
  await p.click('[data-tr=next]');await sleep(400);
 
  /* dica + acerto */
- await toMove();s=await TRs(p);await p.click('[data-tr=hint]');await sleep(100);const h1=await p.textContent('#tfb');
+ await toMove();s=await TRs(p);await p.click('[data-tr=hint]');await sleep(100);const h1=await p.textContent('#tq');
  ok('dica em palavras, sem casas',!!h1.trim()&&!/\b[a-h][1-8]\b/.test(h1),h1.trim().slice(0,120));
+ const lad=[await p.textContent('#tctl .help .btn')];await p.click('[data-tr=hint]');await sleep(100);lad.push(await p.textContent('#tctl .help .btn'));
+ ok('ajuda progressiva: Pista → Outra pista → Ver solução, com a etapa indicada',/Outra pista/.test(lad[0])&&/Ver solução/.test(lad[1])&&!!(await p.$('#tctl [data-tr=show]'))&&await p.$$eval('#tctl .help-d i.on',a=>a.length)===2,lad.join(' → '));
+ ok('mesa: etapa "Jogar" marcada durante o lance',await p.evaluate(()=>document.querySelector('#tsteps [aria-current=step]')?.dataset.s==='move'));
  await playSq(p,T,s.bu);await idle(p);await sleep(300);ok('acerto com dica registrado como "hint"',(await TRs(p)).res.k==='hint');
  await p.click('[data-tr=next]');await sleep(400);
 
  /* segunda tentativa: erra (lance da partida), acerta depois */
  await toMove();s=await TRs(p);await playSq(p,T,s.u);await idle(p);await sleep(1000);const st2=await TRs(p);
  ok('primeiro erro: nova tentativa sem revelar a solução',st2.stage==='move'&&st2.tries===1&&!(await p.textContent('#tq')).includes(s.best));
+ ok('mesa: lance errado marcado com ✕ no tabuleiro',await p.$$eval(`${T} .bdg.no`,a=>a.length)>=1);
  await playSq(p,T,s.bu);await idle(p);await sleep(300);ok('acerto na segunda tentativa registrado como "second"',(await TRs(p)).res.k==='second');
  await p.click('[data-tr=next]');await sleep(400);
 
@@ -72,8 +78,10 @@ const ok=reporter('training');
 
  /* alternativa equivalente aceita / promoção digitada */
  await p.evaluate(()=>{const g=LAL.myGames().find(g=>/777/.test(g.url));LAL.startGameSession(g);location.hash='treino';LAL.render()});await sleep(500);
- for(let i=0;i<4;i++){await toMove();if(await p.evaluate(()=>LAL._dbg.TR.p.o.bu==='e7e8q'))break;await p.click('[data-tr=skip]');await sleep(300)}
-await p.fill('#tmvI','e8=T');await p.press('#tmvI','Enter');await idle(p);await sleep(1000);const pt=await TRs(p);
+ for(let i=0;i<4;i++){await toMove();if(await p.evaluate(()=>LAL._dbg.TR.p.o.bu==='e7e8q'))break;await p.click('#tctl details.more>summary');await p.click('[data-tr=skip]');await sleep(300)}
+if(await p.$('#tmv[hidden]')){await p.click('#tctl details.more>summary');await p.click('[data-tr=type]');await sleep(100)}
+ ok('digitar o lance: opção no menu "Mais" mostra o campo',!(await p.$('#tmv[hidden]')));
+ await p.fill('#tmvI','e8=T');await p.press('#tmvI','Enter');await idle(p);await sleep(1000);const pt=await TRs(p);
  await p.fill('#tmvI','e8=D');await p.press('#tmvI','Enter');await idle(p);await sleep(300);
  ok('promoção digitada em português: torre recusada, dama aceita',pt.tries===1&&(await TRs(p)).res&&(await TRs(p)).res.k==='second');
 
@@ -98,6 +106,7 @@ await p.fill('#tmvI','e8=T');await p.press('#tmvI','Enter');await idle(p);await 
  await p.click('[data-gstart]');await sleep(400);
  for(let n=0;n<6;n++){const q=await TRs(p);if(!q)break;if(n===0)ok('review guiado: pergunta o que o jogador faria antes de mostrar a resposta',!(await p.textContent('#tq')).includes(q.best)&&!q.done);
   if(q.stage==='ask'){await p.click(`${T} [data-sq=${q.ans[0]}]`);await sleep(100);await p.click('[data-tr=tomove]')}
+  for(let h=0;h<2&&!(await p.$('#tctl [data-tr=show]'));h++){await p.click('[data-tr=hint]');await sleep(60)}
   await p.click('[data-tr=show]');await sleep(150);await p.click('[data-tr=next]');await sleep(350)}
  const gd=await p.textContent('#main');
  ok('review guiado: fechamento com motivo, padrão e recorrência',/Por que esta partida foi perdida/.test(gd)&&/Padrão/.test(gd)&&/Depois desta partida/.test(gd));

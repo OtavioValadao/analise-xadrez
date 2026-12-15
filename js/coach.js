@@ -217,5 +217,11 @@ function coachIntro(){
  d.onclose=()=>{d.onclick=null;if(!S.cfg.coachIntro){S.cfg.coachIntro=1;LAL.kv('cfg',S.cfg)}};
  draw();d.showModal();
 }
-Object.assign(LAL,{mascot,coach,coachSay:pick,coachIntro});
+/* balão da mesa: orientação curta ligada ao tabuleiro, com explicação completa recolhível ("Por quê?") */
+function bubble(o){
+ const on=S.cfg.coach!==false;
+ const more=o.more?`<details class="cbub-more"${o.open?' open':''}><summary>${esc(o.moreLabel||'Por quê?')}</summary><div class="cbub-mx">${o.more}</div></details>`:'';
+ return `<div class="cbub${on?'':' noav'}${o.cls?' '+o.cls:''}" role="note" data-mood="${o.mood||'explica'}">${on?`<div class="cbub-a">${mascot(o.mood||'explica',40)}</div>`:''}<div class="cbub-b">${o.title?`<b class="cbub-t">${esc(o.title)}</b>`:''}${o.text?`<p>${o.html?o.text:esc(o.text)}</p>`:''}${more}${o.actions?`<div class="cbub-x">${o.actions}</div>`:''}</div></div>`;
+}
+Object.assign(LAL,{mascot,coach,coachSay:pick,coachIntro,bubble});
 }
