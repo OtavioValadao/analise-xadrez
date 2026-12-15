@@ -441,11 +441,21 @@ details.tech p{margin:4px 0 0;font-variant-numeric:tabular-nums}
 .cintro{display:grid;gap:10px;justify-items:center;text-align:center;max-width:440px}
 .cintro h2{margin:4px 0 0;font-size:20px}.cintro p{margin:0}
 .cintro-dots{display:flex;gap:6px}.cintro-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.cintro-dots i.on{background:var(--acc)}
-.cintro-b{display:flex;gap:8px;flex-wrap:wrap;width:100%;align-items:center;margin-top:6px}
+.cintro-b{display:flex;gap:8px;flex-wrap:wrap-reverse;width:100%;align-items:center;justify-content:space-between;margin-top:6px}
+.cintro-r{display:flex;gap:8px;margin-left:auto}
 .cfgx{border:0;padding:0;margin:0;display:grid;gap:8px}
 .tg{display:flex;align-items:center;gap:10px;font-size:15px;min-height:36px}
 .tg input{width:20px;height:20px;accent-color:var(--acc)}
 .coach-off{padding:10px 12px;border-radius:10px;background:var(--sf2)}
+/* visualizador v3.2: explicação primeiro, extras recolhidos */
+.mvbox{display:grid;gap:4px}
+.mvbox .note{background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.5}
+.mvbox .lnk{justify-self:start}
+@media(max-width:700px){
+ .mvbox .note{padding:12px 14px}
+ #mvnote.clamp{max-height:9.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+ .vh p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 /* tabela vira cards no celular */
 @media(max-width:700px){
  table.t.stack thead{display:none}

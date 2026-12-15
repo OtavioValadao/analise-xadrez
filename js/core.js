@@ -340,7 +340,8 @@ let running=null,retryT=null;
 class Cancelled extends Error{constructor(){super('cancelado');this.cancelled=true}}
 const alive=gen=>gen===S.gen;
 function wait(ms,signal){return new Promise((res,rej)=>{if(signal&&signal.aborted)return rej(new Cancelled());const t=setTimeout(res,ms);signal&&signal.addEventListener('abort',()=>{clearTimeout(t);rej(new Cancelled())},{once:true})})}
-function retryAfter(h){if(!h)return 0;const n=+h;if(n>=0&&isFinite(n))return n*1000;const d=Date.parse(h);return d?Math.max(0,d-Date.now()):0}
+/* Retry-After em segundos ou data HTTP; null quando ausente ou inválido (429 sem prazo = pausa padrão de 60 s, sem nova tentativa imediata) */
+function retryAfter(h){if(h==null||h==='')return null;const n=+h;if(n>=0&&isFinite(n))return n*1000;const d=Date.parse(h);return isNaN(d)?null:Math.max(0,d-Date.now())}
 /* GET com tempo limite, repetição em 429/5xx/tempo esgotado e respeito ao Retry-After.
    fresh=true revalida no servidor (o navegador envia If-None-Match/If-Modified-Since por conta própria);
    fresh=false deixa o navegador usar a cópia ainda válida segundo o Cache-Control da API. */

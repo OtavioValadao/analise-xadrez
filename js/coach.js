@@ -211,7 +211,7 @@ function coachIntro(){
  let i=0;const done=off=>{S.cfg.coachIntro=1;if(off)S.cfg.coach=false;LAL.kv('cfg',S.cfg);d.close();if(off){LAL.toast('Mensagens do treinador desativadas. Dá para reativar nas configurações.');LAL.render()}};
  const draw=()=>{const [m,t,x]=steps[i];d.innerHTML=`<div class="in cintro"><div class="cintro-m">${mascot(m,88,'Galope, o treinador')}</div><h2>${esc(t)}</h2><p class="mut">${esc(x)}</p>
   <div class="cintro-dots" aria-hidden="true">${steps.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>
-  <div class="cintro-b"><button class="btn ghost" data-ci="off">Não mostrar mensagens</button><span style="flex:1"></span><button class="btn ghost" data-ci="skip">Pular</button><button class="btn pri" data-ci="next">${i<steps.length-1?'Próximo':'Começar'}</button></div></div>`;
+  <div class="cintro-b"><button class="btn ghost" data-ci="off">Não mostrar mensagens</button><span class="cintro-r"><button class="btn ghost" data-ci="skip">Pular</button><button class="btn pri" data-ci="next">${i<steps.length-1?'Próximo':'Começar'}</button></span></div></div>`;
   d.querySelector('[data-ci=next]').focus()};
  d.onclick=e=>{const b=e.target.closest('[data-ci]');if(!b)return;const k=b.dataset.ci;if(k==='next'){if(i<steps.length-1){i++;draw()}else done(false)}else done(k==='off')};
  d.onclose=()=>{d.onclick=null;if(!S.cfg.coachIntro){S.cfg.coachIntro=1;LAL.kv('cfg',S.cfg)}};

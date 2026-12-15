@@ -411,16 +411,21 @@ VIEWS.partida=function(){
   <div class="players" style="margin-top:6px">${pbar(S.view.flip?top:bot)}</div>
   <div class="navbar" role="group" aria-label="Navegar pelos lances"><button data-nv="first" aria-label="Início">${ico('first')}</button><button class="main" data-nv="prev" aria-label="Lance anterior">${ico('prev')}</button><button class="main" data-nv="next" aria-label="Próximo lance">${ico('next')}</button><button data-nv="last" aria-label="Fim">${ico('last')}</button></div>
   <div class="tools"><button class="icon-btn" data-nv="explore" aria-label="Explorar variantes: mover peças livremente" aria-pressed="false" title="Explorar variantes">${ico('target')}</button><button class="icon-btn" data-nv="flip" aria-label="Girar tabuleiro">${ico('flip')}</button><button class="icon-btn" data-nv="best" aria-label="Mostrar melhor lance" aria-pressed="${S.view.best}">${ico('bulb')}</button>${crit.length?`<button class="icon-btn" data-nv="crit" aria-label="Próximo momento crítico">!</button>`:''}${g.url?`<a class="icon-btn vh-ext" href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="Abrir no site de origem">${ico('ext')}</a>`:''}<span class="evv num" id="evv" title="Avaliação do motor (brancas)"></span></div>
-  <div class="note" id="mvnote" style="margin-top:12px" aria-live="polite"></div></div>
- <div class="grid" style="gap:14px;align-content:start">
+  </div>
+ <div class="grid vside" style="gap:14px;align-content:start">
+  <div class="mvbox"><div class="note" id="mvnote" aria-live="polite"></div><button class="lnk sm" id="mvmore" hidden aria-expanded="false">Ver explicação completa</button></div>
   ${ok?postSummary(g,a):`<div class="card"><h3>Resumo da partida</h3><p class="sm mut" style="margin:6px 0 0">${(Q.failed.get(g.key)||0)>=2?'A análise desta partida falhou duas vezes neste aparelho. Use “Reanalisar tudo” nas configurações para tentar de novo.':'A análise desta partida ainda não terminou. O resumo aparece aqui automaticamente.'}</p></div>`}
-  ${ok?'<div class="card" style="padding:12px 14px"><div class="evg" id="evg" role="img" aria-label="Gráfico da avaliação ao longo da partida"></div></div>':''}
   <details class="sheet" id="mvsheet"${wide?' open':''}><summary><b>Lances</b><span class="sm mut" id="mvcur"></span></summary><div class="moves" id="mvs"></div></details>
-  ${crit.length?`<div class="card"><h3 style="margin-bottom:10px">Momentos críticos</h3><div class="grid" style="gap:6px">${crit.slice(0,8).map(o=>`<button class="btn sm" style="justify-content:space-between" data-ply="${o.i}"><span><span class="mv-p">${esc(o.mv)}</span> → <span class="mv-b">${esc(o.best||'')}</span></span><span class="sev ${o.cls==='b'||o.tags.some(t=>t.startsWith('mate'))?'bb':'mm'}">${o.tags[0]?esc(TAGS[o.tags[0]].n):CLS[o.cls]||''}</span></button>`).join('')}</div></div>`:''}
+  ${ok?`<details class="sheet" id="evsheet"${S.ui.evOpen?' open':''}><summary><b>Gráfico e momentos críticos</b><span class="sm mut">avaliação do motor</span></summary><div style="padding:4px 0 0"><div class="evg" id="evg" role="img" aria-label="Gráfico da avaliação ao longo da partida"></div>`:''}
+  ${crit.length?`<div style="margin-top:12px"><h3 style="margin-bottom:10px">Momentos críticos</h3><div class="grid" style="gap:6px">${crit.slice(0,8).map(o=>`<button class="btn sm" style="justify-content:space-between" data-ply="${o.i}"><span><span class="mv-p">${esc(o.mv)}</span> → <span class="mv-b">${esc(o.best||'')}</span></span><span class="sev ${o.cls==='b'||o.tags.some(t=>t.startsWith('mate'))?'bb':'mm'}">${o.tags[0]?esc(TAGS[o.tags[0]].n):CLS[o.cls]||''}</span></button>`).join('')}</div></div>`:''}${ok?'</div></details>':''}
  </div></div>`;
 };
 function plyCls(a,P,i){if(!a)return null;const p=P.plies[i];const s=p.c==='w'?1:-1;const b=wpW(a.ev[i]),af=wpW(a.ev[i+1]);const d=(b-af)*s;return d>=30?'b':d>=20?'m':d>=10?'i':null}
 const clk=s=>s==null?'':`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+/* no celular a explicação começa recolhida (primeiras linhas) e abre com um toque */
+function clampNote(){const n=$('#mvnote'),b=$('#mvmore');if(!n||!b)return;const small=innerWidth<=700;n.classList.toggle('clamp',small&&!n.classList.contains('open'));b.hidden=!small||(n.scrollHeight<=n.clientHeight+4&&!n.classList.contains('open'));b.textContent=n.classList.contains('open')?'Recolher':'Ver explicação completa';b.setAttribute('aria-expanded',n.classList.contains('open'))}
+document.addEventListener('click',e=>{if(e.target.closest('#mvmore')){const n=$('#mvnote');n.classList.toggle('open');clampNote()}});
+document.addEventListener('toggle',e=>{if(e.target.id==='evsheet')S.ui.evOpen=e.target.open},true);
 AFTER.partida=()=>{
  const g=byKey.get(S.route.key);if(!g)return;const P=parseGame(g.pgn);if(!P)return;const a0=S.ana.get(g.key);const a=a0&&a0.sum?a0:null;const V=S.view;
  const cls=P.plies.map((p,i)=>plyCls(a,P,i));const SYM={b:'??',m:'?',i:'?!'};
@@ -462,7 +467,7 @@ AFTER.partida=()=>{
     const good=a&&mine&&a.best[k-1]===p.u&&cls[k-1]==null;
     note=`<div class="ex">${c?`<span class="ex-k">${CLS[c]}</span>`:good?'<span class="ex-k ok">Melhor lance</span>':''}<div class="ex-r"><b>${mine?'Seu lance':'Lance do adversário'}</b><span>${esc(txt)}${cw?' '+esc(cw):''}</span></div>${tech}</div>`;}
    if(!a)note+='<div class="sm mut" style="margin-top:6px">A análise desta partida ainda não terminou.</div>';}
-  $('#mvnote').innerHTML=note;
+  $('#mvnote').innerHTML=note;clampNote();
   drawEvg();
  };
  const drawEvg=()=>{const el=$('#evg');if(!el||!a)return;const W=el.clientWidth,H=el.clientHeight;if(!W)return;const n=a.ev.length;const X=i=>i/(n-1)*W,Y=v=>H-(wpW(v)/100)*H;
