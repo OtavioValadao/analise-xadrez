@@ -2,543 +2,262 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Análise das minhas partidas</title>
-<meta name="claude:search" content="Ferramenta de análise de partidas de xadrez em português: busca as partidas de um usuário pela API pública (ou importa arquivos PGN), roda o motor Stockfish no navegador e mostra padrões de erro, desempenho na abertura, no meio-jogo e no final, mates perdidos ou mais lentos e um plano de treino por faixa de rating. Painel com tabuleiros dos momentos críticos, gráfico de rating e tabela de progresso mensal. Parecido com um caderno de treinador ou um relatório de revisão de partidas.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lance a Lance · análise das suas partidas</title>
+<meta name="description" content="Busca suas partidas automaticamente, analisa cada lance com o Stockfish no navegador e mostra padrões de erro, fases do jogo, mates perdidos e um plano de treino pelo seu rating.">
+<meta name="theme-color" content="#0f1216">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234c6fff'/%3E%3Cpath d='M9 24h14v-3H9zm2-5h10l-2-7 3-3-4-3-2 2-2-2-4 3 3 3z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday training tool: a coach's notebook, calm and exact
-   IDEA the scoresheet a coach marks up after a tournament: board diagrams, red marks on the bad moves, blue on the right ones
-   PICTURE the critical-moment boards with played (red) and best (blue) arrows, plus the rating curve
-   COLOUR white ground, ink black, walnut/maple board, red for errors, blue for best moves; night #141311
-   TYPE Archivo wide 800 for titles + Inter for text
-   LAYOUT walnut header band with import; tabs; content grids of 2–3 columns on laptop, one column on phone */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141311);--ink:light-dark(#16140f,#efebe4);--mut:light-dark(#5f5a52,#aaa398);--pan:light-dark(#f4f1ec,#1e1c19);--line:light-dark(#dcd6cc,#35312b);--wal:light-dark(#5b3a24,#2a1d14);--lt:#ead5b0;--dk:#a8774f;--red:light-dark(#c8321f,#ff6a55);--blue:light-dark(#2058c9,#6f9dff);--ok:light-dark(#2f7a3e,#6fcf86);--warn:light-dark(#b8740d,#f0b44c)}
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5f8,#0d1014);--sf:light-dark(#ffffff,#151a20);--sf2:light-dark(#eef1f5,#1b2129);--sf3:light-dark(#e4e8ee,#232a33);
+--line:light-dark(#e1e5eb,#252c35);--ink:light-dark(#121821,#e8edf3);--mut:light-dark(#5b6574,#8e99a8);--faint:light-dark(#8a94a3,#5f6a79);
+--acc:#4c6fff;--acc2:light-dark(#e9eeff,#1d2540);--accink:light-dark(#2f53e6,#8ea6ff);
+--win:light-dark(#1f9d63,#3ccf8e);--loss:light-dark(#e0483a,#ff6b5c);--draw:light-dark(#7b8696,#9aa5b4);--warn:light-dark(#c98a06,#f2b84b);--inac:light-dark(#b9a100,#e7d24a);
+--bl:#e3e8ef;--bd:#8b9bb3;--hl:rgba(255,206,74,.5);
+--r:14px;--sh:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+--side:240px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0}
-h1{font-size:clamp(32px,5vw,48px);text-wrap:balance}
-h2{font-size:clamp(22px,3vw,28px);margin-bottom:12px}
-h3{font-size:18px;margin-bottom:6px}
-p{margin:0 0 10px}
-a{color:var(--blue)}
-.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-header.band{background:var(--wal);color:#f7efe2}
-header .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
-header p{color:#e6d6bf;max-width:60ch}
-.imp{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:16px;display:grid;gap:12px}
-.imp label{font-size:14px;color:#e6d6bf;display:block;margin-bottom:4px}
-input,select,textarea{font:16px Inter,sans-serif;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
-header input,header select,header textarea{background:#fffaf2;color:#16140f;border-color:#c9b494}
-textarea{min-height:64px;resize:vertical}
-:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer}
-button:hover{border-color:var(--ink)}
-button.pri{background:var(--red);border-color:var(--red);color:#fff}
-header button{background:#fffaf2;color:#16140f;border-color:#c9b494}
-header button.pri{background:#e0482f;border-color:#e0482f;color:#fff}
-button:disabled{opacity:.5;cursor:default}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-.row>*{flex:1 1 140px}
-.row>button{flex:0 0 auto}
-.drop{border:2px dashed #c9b494;border-radius:8px;padding:14px;text-align:center;color:#e6d6bf;font-size:14px}
-.fbtn{display:inline-block;margin-left:6px;padding:8px 14px;border-radius:8px;background:#fffaf2;color:#16140f;font-weight:600;cursor:pointer}
-.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
-#file:focus-visible+.fbtn,.fbtn:focus-within{outline:3px solid var(--blue)}
-.drop.on{background:rgba(255,255,255,.12)}
-.links{font-size:14px;display:flex;flex-wrap:wrap;gap:6px 12px}
-.links a{color:#ffd9a0;white-space:nowrap}
-.status{font-size:14px;color:#e6d6bf;min-height:1.5em}
-.bar{height:8px;background:rgba(255,255,255,.18);border-radius:4px;overflow:hidden}
-.bar i{display:block;height:100%;background:#ffb08c;width:0}
-nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:0 max(5vw,16px)}
-nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
-nav.tabs button{border:0;border-radius:0;background:none;border-bottom:3px solid transparent;white-space:nowrap;color:var(--mut);flex:none}
-nav.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-bottom:24px}
-.kpi{background:var(--pan);border-radius:10px;padding:14px 16px}
-.kpi b{display:block;font:800 clamp(26px,3.4vw,36px)/1.1 Archivo,Inter,sans-serif;font-stretch:112%;white-space:nowrap}
-.kpi span{font-size:14px;color:var(--mut)}
-.kpi em{font-style:normal;font-size:13px;font-weight:600}
-.up{color:var(--ok)}.down{color:var(--red)}
-.g2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}
-.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.card{background:var(--pan);border-radius:10px;padding:16px}
-.fig{position:relative;min-height:300px}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-svg text{font:13px Inter,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--pan);stroke-width:4px}
-.hb{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 4.5em;gap:8px 12px;align-items:center;font-size:15px;margin:6px 0}
-.hb .t{height:14px;background:var(--line);border-radius:3px;overflow:hidden}
-.hb .t i{display:block;height:100%;background:var(--red)}
-.hb .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.mut{color:var(--mut)}.small{font-size:14px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px}
-.chip{min-height:36px;padding:0 12px;border-radius:18px;font-size:14px}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red);margin:2px 4px 2px 0;white-space:nowrap}
-.moments{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
-.mo{background:var(--pan);border-radius:10px;padding:12px;font-size:14px}
-.mo h4{margin:8px 0 4px;font-size:15px}
-.bd{position:relative;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);border-radius:4px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.2)}
-.bd>div{display:grid;place-items:center;font-size:clamp(18px,3.4vw,26px);line-height:1;position:relative}
-.bd .l{background:var(--lt)}.bd .d{background:var(--dk)}
-.bd .w{color:#fff;text-shadow:0 0 1px #000,0 0 1px #000,0 1px 1px #000}.bd .b{color:#1a1410;text-shadow:0 0 1px #fff4}
-.bd svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.played{color:var(--red);font-weight:700}.best{color:var(--blue);font-weight:700}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,.disp{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0;line-height:1.15}
+h1{font-size:clamp(26px,3.2vw,34px);font-weight:800}
+h2{font-size:20px;font-weight:700}
+h3{font-size:15px;font-weight:700}
+p{margin:0 0 8px}
+a{color:var(--accink);text-decoration:none}
+a:hover{text-decoration:underline}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+.num{font-variant-numeric:tabular-nums}
+.mut{color:var(--mut)}.faint{color:var(--faint)}.sm{font-size:13px}
+.win{color:var(--win)}.loss{color:var(--loss)}.draw{color:var(--draw)}
+/* shell */
+.app{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:4px;padding:20px 14px;border-right:1px solid var(--line);background:var(--sf)}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 18px;font:800 17px "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--acc);display:grid;place-items:center;flex:none}
+.nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--mut);font-weight:600;text-decoration:none}
+.nav a:hover{background:var(--sf2);color:var(--ink)}
+.nav a[aria-current=page]{background:var(--acc2);color:var(--accink)}
+.nav svg{width:20px;height:20px;flex:none}
+.nav .badge{margin-left:auto;background:var(--acc);color:#fff;border-radius:10px;font-size:12px;padding:0 7px;font-weight:700}
+.side .foot{margin-top:auto;display:grid;gap:10px}
+.me{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:var(--sf2)}
+.av{width:36px;height:36px;border-radius:50%;background:var(--sf3) center/cover;flex:none;display:grid;place-items:center;font-weight:700;color:var(--mut)}
+.me b{display:block;font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me span{font-size:12px;color:var(--mut)}
+.icon-btn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--sf);display:grid;place-items:center;flex:none;color:var(--mut)}
+.icon-btn:hover{color:var(--ink);border-color:var(--faint)}
+.icon-btn svg{width:18px;height:18px}
+.top{display:none}
+main{padding:28px clamp(16px,3vw,40px) 60px;max-width:1260px;width:100%}
+.pg-h{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 20px;margin-bottom:22px}
+.pg-h p{margin:6px 0 0;color:var(--mut)}
+/* status pill */
+.status{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--sf2);font-size:13px;color:var(--mut);line-height:1.3}
+.status .dot{width:8px;height:8px;border-radius:50%;background:var(--win);flex:none}
+.status.busy .dot{background:var(--acc);animation:pulse 1.2s infinite}
+.status.err .dot{background:var(--loss)}
+.status .pbar{height:4px;border-radius:2px;background:var(--sf3);margin-top:6px;overflow:hidden}
+.status .pbar i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
+@keyframes pulse{50%{opacity:.35}}
+/* cards */
+.card{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--sh)}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.kpi .l{font-size:13px;color:var(--mut);font-weight:500;display:flex;justify-content:space-between;gap:8px}
+.kpi .v{font:800 clamp(26px,2.6vw,32px)/1.1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:8px 0 6px;white-space:nowrap}
+.kpi .d{font-size:13px;font-weight:600}
+.kpi svg.spark{width:100%;height:34px;display:block;margin-top:8px}
+.delta-up{color:var(--win)}.delta-down{color:var(--loss)}.delta-flat{color:var(--mut)}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--sf);font-weight:600;white-space:nowrap;text-decoration:none!important;color:var(--ink)}
+.btn:hover{border-color:var(--faint)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--mut)}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px;border-radius:8px}
+.btn svg{width:16px;height:16px}
+.btn:disabled{opacity:.5;cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:34px;padding:0 13px;border-radius:17px;border:1px solid var(--line);background:var(--sf);font-size:13px;font-weight:600;color:var(--mut)}
+.chip:hover{color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.seg{display:inline-flex;background:var(--sf2);border-radius:11px;padding:3px;gap:2px;overflow-x:auto;max-width:100%}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:8px;font-weight:600;color:var(--mut);white-space:nowrap}
+.seg button[aria-selected=true]{background:var(--sf);color:var(--ink);box-shadow:var(--sh)}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--loss) 13%,transparent);color:var(--loss);white-space:nowrap}
+.tag.b{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--accink)}
+.tag.g{background:color-mix(in srgb,var(--win) 14%,transparent);color:var(--win)}
+.tag.n{background:var(--sf2);color:var(--mut)}
+input.f,select.f,textarea.f{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--sf);font-size:16px}
+textarea.f{min-height:90px}
+label.lb{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+/* bars */
+.hb{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14px;padding:5px 0}
+.hb .t{height:8px;border-radius:4px;background:var(--sf2);overflow:hidden}
+.hb .t i{display:block;height:100%;border-radius:4px;background:var(--loss)}
+.hb .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.meter{height:10px;border-radius:5px;background:var(--sf2);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--acc);border-radius:5px}
+/* game list */
+.gl{display:grid}
+.gr{display:grid;grid-template-columns:4px 64px minmax(0,1.5fr) minmax(0,1.3fr) 92px 74px 96px;align-items:center;gap:14px;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;text-decoration:none!important;color:inherit}
+.gr:hover{background:var(--sf2)}
+.gr:last-child{border-bottom:0}
+.gr .bar{align-self:stretch;border-radius:2px}
+.gr .opp b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gr .open{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);font-size:14px}
+.gr .acc{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.gr .er{display:flex;gap:4px;justify-content:flex-end}
+.side-dot{width:10px;height:10px;border-radius:3px;display:inline-block;border:1px solid var(--faint);vertical-align:-1px;margin-right:6px}
+.side-dot.w{background:#fff}.side-dot.b{background:#222}
+.sev{font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
+.sev.bb{background:color-mix(in srgb,var(--loss) 15%,transparent);color:var(--loss)}
+.sev.mm{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+/* board */
+.board{display:block;width:100%;height:auto;border-radius:8px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.board .l{fill:var(--bl)}.board .d{fill:var(--bd)}
+.board .co{font:600 7px Inter,sans-serif}
+.board .hit{fill:transparent;cursor:pointer}
+.mini{border-radius:var(--r);overflow:hidden;background:var(--sf);border:1px solid var(--line);box-shadow:var(--sh);display:flex;flex-direction:column;text-decoration:none!important;color:inherit}
+.mini:hover{border-color:var(--faint)}
+.mini .bx{padding:10px 10px 0}
+.mini .tx{padding:10px 14px 14px;font-size:13px;display:grid;gap:4px}
+.mini .tx b{font-size:14px}
+.minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.mv-p{color:var(--loss);font-weight:700}.mv-b{color:var(--accink);font-weight:700}
+/* viewer */
+.vw{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:20px;align-items:start}
+.bwrap{display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px}
+.evbar{border-radius:6px;overflow:hidden;background:#333;position:relative}
+.evbar i{position:absolute;left:0;right:0;bottom:0;background:#f4f4f4;transition:height .25s}
+.ctrl{display:flex;gap:6px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.ctrl .icon-btn{width:48px;height:44px}
+.players{display:grid;gap:8px}
+.pl{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.moves{max-height:340px;overflow-y:auto;display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr);font-size:14px;border-top:1px solid var(--line);margin-top:12px}
+.moves span{padding:5px 8px}
+.moves>*{line-height:20px;min-height:30px}
+.moves button span{padding:0}
+.moves .no{color:var(--faint);background:var(--sf2);text-align:right}
+.moves button{border:0;background:none;text-align:left;padding:5px 8px;border-radius:6px;font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:4px}
+.moves button:hover{background:var(--sf2)}
+.moves button.on{background:var(--acc);color:#fff}
+.moves .s-b{color:var(--loss);font-weight:800}.moves .s-m{color:var(--warn);font-weight:800}.moves .s-i{color:var(--inac);font-weight:800}
+.moves button.on .s-b,.moves button.on .s-m,.moves button.on .s-i{color:#fff}
+.evg{position:relative;height:110px;margin:6px 0 4px;cursor:pointer}
+.evg svg{position:absolute;inset:0;width:100%;height:100%}
+.note{background:var(--sf2);border-radius:10px;padding:12px 14px;font-size:14px}
+/* trainer */
+.tr{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:20px;align-items:start}
+.fb{border-radius:12px;padding:14px 16px;font-weight:600}
+.fb.ok{background:color-mix(in srgb,var(--win) 14%,transparent);color:var(--win)}
+.fb.no{background:color-mix(in srgb,var(--loss) 12%,transparent);color:var(--loss)}
+.fb.wait{background:var(--sf2);color:var(--mut)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.day{background:var(--sf2);border-radius:12px;padding:12px;font-size:13px;display:grid;gap:6px;align-content:start}
+.day b{font-size:12px;color:var(--mut);text-transform:none}
+.day.today{outline:2px solid var(--acc)}
+.step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+.step:first-child{border-top:0}
+.step .sn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--sf2);color:var(--mut)}
+.step.ok .sn{background:var(--win);color:#fff}
+.step.cur .sn{background:var(--acc);color:#fff}
+.step ul{margin:8px 0;padding-left:18px;color:var(--mut)}
+.step li{margin:3px 0}
+.fig{position:relative;height:260px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:12px Inter,sans-serif;fill:var(--faint)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th,table.t td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.t th{font-size:12px;color:var(--mut);font-weight:600}
+table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
+table.t td.w{white-space:normal}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:15px}
-th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-size:13px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--ink)}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-tr.click{cursor:pointer}tr.click:hover td{background:var(--pan)}
-.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:16px 0;border-top:1px solid var(--line)}
-.step input{width:24px;height:24px;margin:4px 10px;accent-color:var(--red)}
-.step ul{margin:6px 0;padding-left:20px}
-.step.done h3{text-decoration:line-through;color:var(--mut)}
-.metric{font-size:14px;background:var(--pan);border-radius:6px;padding:6px 10px;display:inline-block}
-.empty{padding:40px 0;max-width:62ch}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:6px 0}
-.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
-.note{font-size:14px;color:var(--mut);margin-top:24px}
-@media(max-width:900px){header .wrap,.g2{grid-template-columns:minmax(0,1fr)}.g3{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.hb{grid-template-columns:minmax(0,9em) minmax(0,1fr) 4em;font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}}
-@media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+.empty{text-align:center;padding:40px 20px;color:var(--mut)}
+.empty h3{color:var(--ink);margin-bottom:6px}
+.sk{background:linear-gradient(90deg,var(--sf2),var(--sf3),var(--sf2));background-size:200% 100%;animation:sk 1.4s infinite;border-radius:8px}
+@keyframes sk{to{background-position:-200% 0}}
+/* onboarding */
+.onb{min-height:100%;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(1200px 600px at 80% -10%,color-mix(in srgb,var(--acc) 22%,transparent),transparent),var(--bg)}
+.onb .box{width:min(460px,100%);display:grid;gap:18px}
+.onb .hero{display:grid;grid-template-columns:repeat(8,1fr);border-radius:14px;overflow:hidden;aspect-ratio:8/2.2;box-shadow:0 20px 50px -20px rgba(30,50,120,.45)}
+.onb .hero i{background:var(--bd)}.onb .hero i:nth-child(16n+1),.onb .hero i:nth-child(16n+3),.onb .hero i:nth-child(16n+5),.onb .hero i:nth-child(16n+7),.onb .hero i:nth-child(16n+10),.onb .hero i:nth-child(16n+12),.onb .hero i:nth-child(16n+14),.onb .hero i:nth-child(16n+16){background:var(--bl)}
+.onb ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;color:var(--mut);font-size:14px}
+.onb li{display:flex;gap:10px}.onb li svg{flex:none;width:18px;height:18px;color:var(--win);margin-top:2px}
+.prev{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:var(--sf2)}
+/* dialog / toast */
+dialog{border:0;border-radius:18px;padding:0;background:var(--sf);color:var(--ink);width:min(520px,calc(100% - 24px));box-shadow:0 30px 80px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(8,12,20,.55);backdrop-filter:blur(2px)}
+dialog .in{padding:22px;display:grid;gap:16px;max-height:85vh;overflow:auto}
+details summary{cursor:pointer;font-weight:600;font-size:14px}
+.toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:50;width:min(360px,calc(100% - 32px))}
+.toast{background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:tin .25s}
+@keyframes tin{from{transform:translateY(10px);opacity:0}}
+.bnav{display:none}
+/* responsive */
+@media(max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.vw,.tr{grid-template-columns:minmax(0,1fr)}.vw>div:first-child,.tr>div:first-child{max-width:560px;width:100%;margin:0 auto}.gr{grid-template-columns:4px 56px minmax(0,1.4fr) minmax(0,1fr) 70px 90px}.gr .tc{display:none}}
+@media(max-width:860px){
+ .app{grid-template-columns:minmax(0,1fr)}
+ .side{display:none}
+ .top{display:flex;position:sticky;top:0;z-index:20;align-items:center;gap:10px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+ .top .brand{padding:0;font-size:16px;margin-right:auto;white-space:nowrap}
+ .top .status{padding:6px 10px;max-width:46vw}
+ @media(max-width:520px){.top .bt{display:none}.top .status{max-width:none;flex:1}}
+ .top .status .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .top .status .pbar{display:none}
+ main{padding:18px 16px calc(84px + env(safe-area-inset-bottom))}
+ .bnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--sf);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ .bnav a{display:grid;justify-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mut);padding:6px 0;text-decoration:none;position:relative}
+ .bnav a svg{width:22px;height:22px}
+ .bnav a[aria-current=page]{color:var(--accink)}
+ .bnav .badge{position:absolute;top:0;left:55%;background:var(--acc);color:#fff;border-radius:9px;font-size:10px;padding:0 5px}
+ .g3,.g2,.g21{grid-template-columns:minmax(0,1fr)}
+ .toasts{bottom:calc(80px + env(safe-area-inset-bottom))}
+ .week{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+ .g4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .card{padding:14px}
+ .kpi .v{font-size:24px}
+ .gr{grid-template-columns:4px minmax(0,1fr) auto;gap:4px 12px;padding:12px}
+ .gr .bar{grid-row:span 2}
+ .gr .dt{grid-column:2;grid-row:2;font-size:12px}
+ .gr .open,.gr .tc{display:none}
+ .gr .acc{grid-column:3;grid-row:1}
+ .gr .er{grid-column:3;grid-row:2}
+ .hb{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3.6em;font-size:13px}
+ .moves{max-height:220px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header class="band">
- <div class="wrap">
-  <div>
-   <h1>Análise das minhas partidas</h1>
-   <p style="margin-top:14px">Digite seu usuário: o site busca suas partidas sozinho e, a cada vez que você abre, baixa as novas. O motor Stockfish analisa cada lance aqui mesmo, no navegador, e o site mostra onde você mais perde pontos: padrões de erro, abertura, meio-jogo e final, e mates que você deixou passar ou demorou a dar. O plano de treino segue o seu rating e acompanha a evolução mês a mês.</p>
-   <p class="small">Os dados vêm da API pública de partidas. Este site não tem ligação com o site de xadrez.</p>
-  </div>
-  <div class="imp">
-   <div class="row">
-    <div><label for="user">Seu usuário</label><input id="user" autocomplete="off" placeholder="ex.: seu_usuario"></div>
-    <div style="flex:0 1 150px"><label for="months">Período</label><select id="months"><option value="3">3 meses</option><option value="6" selected>6 meses</option><option value="12">12 meses</option><option value="999">Tudo</option></select></div>
-    <button id="fetch" class="pri" type="button">Buscar e analisar</button>
-   </div>
-   <details id="manual"><summary class="small" style="cursor:pointer;color:#e6d6bf">Importar arquivos PGN manualmente</summary><div style="display:grid;gap:12px;margin-top:10px">
-   <div>
-    <label>Baixe os meses (cada link baixa um arquivo .pgn)</label>
-    <div class="links" id="links"><span>Digite o usuário para ver os links dos últimos 12 meses.</span></div>
-   </div>
-   <div>
-    <label for="file">Solte os arquivos aqui, ou cole o PGN</label>
-    <div class="drop" id="drop">Arraste arquivos .pgn para cá ou <label for="file" class="fbtn">escolha arquivos</label><input id="file" type="file" accept=".pgn,.txt" multiple class="vh"></div>
-    <textarea id="paste" placeholder="[Event &quot;Live Chess&quot;] ..." style="margin-top:8px" aria-label="Colar PGN"></textarea>
-    <div class="row" style="margin-top:8px"><button id="addPaste" type="button">Importar texto colado</button></div>
-   </div></div></details>
-   <div class="row">
-    <div><label for="qty">Analisar</label><select id="qty"><option value="10">10 partidas mais recentes</option><option value="25" selected>25 partidas mais recentes</option><option value="50">50 partidas mais recentes</option><option value="9999">Todas as pendentes</option></select></div>
-    <div><label for="depth">Profundidade</label><select id="depth"><option value="10">Rápida (prof. 10)</option><option value="12" selected>Normal (prof. 12)</option><option value="14">Profunda (prof. 14)</option></select></div>
-    <button id="go" type="button">Analisar pendentes</button>
-    <button id="stop" type="button" hidden>Parar</button>
-   </div>
-   <div class="bar"><i id="prog"></i></div>
-   <div class="status" id="status" aria-live="polite">Nenhuma partida importada ainda.</div>
-  </div>
- </div>
-</header>
-<nav class="tabs" aria-label="Seções"><div class="wrap" id="tabs" role="tablist"></div></nav>
-<main class="band"><div class="wrap" id="view"></div></main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<marker id="ah-r" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#e0483a"/></marker>
+<marker id="ah-b" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#3d63f5"/></marker>
+<marker id="ah-g" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#1f9d63"/></marker>
+<symbol id="p-wk" viewBox="0 0 40 40"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(5.000000, 5.000000)" stroke="#000000" stroke-width="1.5"> <line x1="15" y1="4.96764706" x2="15" y2="0" /> <line x1="12.8571429" y1="1.76470588" x2="17.1428571" y2="1.76470588" /> <path d="M17.5714286,7.5 C17.5714286,7.5 16.7142857,5.29411765 15,5.29411765 C13.2857143,5.29411765 12.4285714,7.5 12.4285714,7.5 C11.1428571,10.1470588 15,16.7647059 15,16.7647059 C15,16.7647059 18.8571429,10.1470588 17.5714286,7.5 Z" fill="#FFFFFF" /> <path d="M5.57142857,27.3529412 C10.2857143,30.4411765 18.8571429,30.4411765 23.5714286,27.3529412 L23.5714286,21.1764706 C23.5714286,21.1764706 31.2857143,17.2058824 28.7142857,11.9117647 C25.2857143,6.17647059 17.1428571,8.82352941 15,15.4411765 L15,18.5294118 L15,15.4411765 C12,8.82352941 3.85714286,6.17647059 1.28571429,11.9117647 C-1.28571429,17.2058824 5.57142857,20.7352941 5.57142857,20.7352941 L5.57142857,27.3529412 Z" fill="#FFFFFF" /> <path d="M5.57142857,21.1764706 C10.2857143,18.5294118 18.8571429,18.5294118 23.5714286,21.1764706" fill-opacity="0" fill="#000000" /> <path d="M5.57142857,24.2647059 C10.2857143,21.6176471 18.8571429,21.6176471 23.5714286,24.2647059" fill-opacity="0" fill="#000000" stroke-linecap="square" /> <path d="M5.57142857,27.3529412 C10.2857143,24.7058824 18.8571429,24.7058824 23.5714286,27.3529412" fill-opacity="0" fill="#000000" /> </g> </symbol><symbol id="p-wq" viewBox="0 0 40 40"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(4.000000, 5.000000)" stroke="#000000" stroke-width="1.5"> <path d="M3.45945946,6.2 C3.45945946,7.17833299 2.68503308,7.97142857 1.72972973,7.97142857 C0.774426379,7.97142857 0,7.17833299 0,6.2 C0,5.22166701 0.774426379,4.42857143 1.72972973,4.42857143 C2.68503308,4.42857143 3.45945946,5.22166701 3.45945946,6.2 Z" fill="#FFFFFF" /> <path d="M17.7297297,2.21428571 C17.7297297,3.1926187 16.9553034,3.98571429 16,3.98571429 C15.0446966,3.98571429 14.2702703,3.1926187 14.2702703,2.21428571 C14.2702703,1.23595273 15.0446966,0.442857143 16,0.442857143 C16.9553034,0.442857143 17.7297297,1.23595273 17.7297297,2.21428571 Z" fill="#FFFFFF" /> <path d="M32,6.2 C32,7.17833299 31.2255736,7.97142857 30.2702703,7.97142857 C29.3149669,7.97142857 28.5405405,7.17833299 28.5405405,6.2 C28.5405405,5.22166701 29.3149669,4.42857143 30.2702703,4.42857143 C31.2255736,4.42857143 32,5.22166701 32,6.2 Z" fill="#FFFFFF" /> <path d="M10.3783784,3.1 C10.3783784,4.07833299 9.603952,4.87142857 8.64864865,4.87142857 C7.6933453,4.87142857 6.91891892,4.07833299 6.91891892,3.1 C6.91891892,2.12166701 7.6933453,1.32857143 8.64864865,1.32857143 C9.603952,1.32857143 10.3783784,2.12166701 10.3783784,3.1 Z" fill="#FFFFFF" /> <path d="M25.0810811,3.54285714 C25.0810811,4.52119013 24.3066547,5.31428571 23.3513514,5.31428571 C22.396048,5.31428571 21.6216216,4.52119013 21.6216216,3.54285714 C21.6216216,2.56452416 22.396048,1.77142857 23.3513514,1.77142857 C24.3066547,1.77142857 25.0810811,2.56452416 25.0810811,3.54285714 Z" fill="#FFFFFF" /> <path d="M4.32432432,18.6 C11.6756757,17.2714286 22.4864865,17.2714286 27.6756757,18.6 L29.4054054,7.97142857 L23.3513514,17.7142857 L23.3513514,5.31428571 L18.5945946,17.2714286 L16,3.98571429 L13.4054054,17.2714286 L8.64864865,4.87142857 L8.64864865,17.7142857 L2.59459459,7.97142857 L4.32432432,18.6 Z" fill="#FFFFFF" /> <path d="M4.32432432,18.6 C4.32432432,20.3714286 5.62162162,20.3714286 6.48648649,22.1428571 C7.35135135,23.4714286 7.35135135,23.0285714 6.91891892,25.2428571 C5.62162162,26.1285714 5.62162162,27.4571429 5.62162162,27.4571429 C4.32432432,28.7857143 6.05405405,29.6714286 6.05405405,29.6714286 C11.6756757,30.5571429 20.3243243,30.5571429 25.9459459,29.6714286 C25.9459459,29.6714286 27.2432432,28.7857143 25.9459459,27.4571429 C25.9459459,27.4571429 26.3783784,26.1285714 25.0810811,25.2428571 C24.6486486,23.0285714 24.6486486,23.4714286 25.5135135,22.1428571 C26.3783784,20.3714286 27.6756757,20.3714286 27.6756757,18.6 C20.3243243,17.2714286 11.6756757,17.2714286 4.32432432,18.6 Z" fill="#FFFFFF" /> <path d="M6.48648649,22.1428571 C9.51351351,21.2571429 22.4864865,21.2571429 25.5135135,22.1428571" /> <path d="M6.91891892,25.2428571 C12.1081081,24.3571429 19.8918919,24.3571429 25.0810811,25.2428571" /> </g> </symbol><symbol id="p-wb" viewBox="0 0 40 40"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 5.000000)" stroke="#000000" stroke-width="1.5"> <g fill="#FFFFFF"> <path d="M2.54545455,27.3529412 C5.42181818,26.4970588 11.1236364,27.7323529 14,25.5882353 C16.8763636,27.7323529 22.5781818,26.4970588 25.4545455,27.3529412 C25.4545455,27.3529412 26.8545455,27.8294118 28,29.1176471 C27.4230303,29.9735294 26.6,29.9911765 25.4545455,29.5588235 C22.5781818,28.7029412 16.8763636,29.9647059 14,28.6764706 C11.1236364,29.9647059 5.42181818,28.7029412 2.54545455,29.5588235 C1.39660606,29.9911765 0.574424242,29.9735294 0,29.1176471 C1.14884848,27.4058824 2.54545455,27.3529412 2.54545455,27.3529412 Z" /> <path d="M7.63636364,23.8235294 C9.75757576,26.0294118 18.2424242,26.0294118 20.3636364,23.8235294 C20.7878788,22.5 20.3636364,22.0588235 20.3636364,22.0588235 C20.3636364,19.8529412 18.2424242,18.5294118 18.2424242,18.5294118 C22.9090909,17.2058824 23.3333333,8.38235294 14,4.85294118 C4.66666667,8.38235294 5.09090909,17.2058824 9.75757576,18.5294118 C9.75757576,18.5294118 7.63636364,19.8529412 7.63636364,22.0588235 C7.63636364,22.0588235 7.21212121,22.5 7.63636364,23.8235294 Z" /> <path d="M16.1212121,2.64705882 C16.1212121,3.86533401 15.1715131,4.85294118 14,4.85294118 C12.8284869,4.85294118 11.8787879,3.86533401 11.8787879,2.64705882 C11.8787879,1.42878364 12.8284869,0.441176471 14,0.441176471 C15.1715131,0.441176471 16.1212121,1.42878364 16.1212121,2.64705882 Z" /> </g> <path d="M9.75757576,18.5294118 L18.2424242,18.5294118 M7.63636364,22.0588235 L20.3636364,22.0588235 M14,9.26470588 L14,13.6764706 M11.8787879,11.4705882 L16.1212121,11.4705882" /> </g> </symbol><symbol id="p-wn" viewBox="0 0 40 40"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 6.000000)" stroke="#000000"> <path d="M13.5757576,2.625 C22.4848485,3.5 27.5757576,9.625 27.1515152,28 L7.63636364,28 C7.63636364,20.125 16.1212121,22.3125 14.4242424,9.625" stroke-width="1.5" fill="#FFFFFF" /> <path d="M15.2727273,9.625 C15.5951515,12.17125 10.5636364,16.07375 8.48484848,17.5 C5.93939394,19.25 6.09212121,21.2975 4.24242424,21 C3.35830303,20.1775 5.43878788,18.34 4.24242424,18.375 C3.39393939,18.375 4.40363636,19.45125 3.39393939,20.125 C2.54545455,20.125 -0.00254545455,21 -1.90580876e-06,16.625 C-1.90580876e-06,14.875 5.09090909,6.125 5.09090909,6.125 C5.09090909,6.125 6.69454545,4.4625 6.78787879,3.0625 C6.16848485,2.19275 6.36363636,1.3125 6.36363636,0.4375 C7.21212121,-0.4375 8.90909091,2.625 8.90909091,2.625 L10.6060606,2.625 C10.6060606,2.625 11.2678788,0.882 12.7272727,0 C13.5757576,0 13.5757576,2.625 13.5757576,2.625" stroke-width="1.5" fill="#FFFFFF" /> <path d="M2.96969697,16.1875 C2.96969697,16.4291246 2.77975717,16.625 2.54545455,16.625 C2.31115192,16.625 2.12121212,16.4291246 2.12121212,16.1875 C2.12121212,15.9458754 2.31115192,15.75 2.54545455,15.75 C2.77975717,15.75 2.96969697,15.9458754 2.96969697,16.1875 Z" stroke-width="1.5" fill="#000000" /> <path d="M7.6363543,7.4375 C7.6363543,8.16235779 7.44641868,8.74997112 7.21212121,8.74997112 C6.97782375,8.74997112 6.78788812,8.16235779 6.78788812,7.4375 C6.78788812,6.71264221 6.97782375,6.12502888 7.21212121,6.12502888 C7.44641868,6.12502888 7.6363543,6.71264221 7.6363543,7.4375 L7.6363543,7.4375 Z" stroke-width="1.499967" fill="#000000" transform="translate(7.212121, 7.437500) rotate(30.000728) translate(-7.212121, -7.437500) " /> </g> </symbol><symbol id="p-wr" viewBox="0 0 40 40"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(9.000000, 8.000000)" stroke="#000000" stroke-width="1.5"> <polygon fill="#FFFFFF" points="0 26 22 26 22 23.4 0 23.4" /> <polygon fill="#FFFFFF" points="2.44444444 23.4 2.44444444 19.9333333 19.5555556 19.9333333 19.5555556 23.4" /> <polyline fill="#FFFFFF" points="1.62962963 4.33333333 1.62962963 0 4.88888889 0 4.88888889 1.73333333 8.96296296 1.73333333 8.96296296 0 13.037037 0 13.037037 1.73333333 17.1111111 1.73333333 17.1111111 0 20.3703704 0 20.3703704 4.33333333" /> <polyline fill="#FFFFFF" points="20.3703704 4.33333333 17.9259259 6.93333333 4.07407407 6.93333333 1.62962963 4.33333333" /> <polyline fill="#FFFFFF" points="17.9259259 6.93333333 17.9259259 17.7666667 4.07407407 17.7666667 4.07407407 6.93333333" /> <polyline fill="#FFFFFF" points="17.9259259 17.7666667 19.1481481 19.9333333 2.85185185 19.9333333 4.07407407 17.7666667" /> <line x1="1.62962963" y1="4.33333333" x2="20.3703704" y2="4.33333333" /> </g> </symbol><symbol id="p-wp" viewBox="0 0 40 40"><g transform="translate(10.000000, 9.000000)" fill="#FFFFFF" stroke="#000000" stroke-linecap="round" stroke-width="1.5"> <path d="M10,0 C8.15833333,0 6.66666667,1.50129032 6.66666667,3.35483871 C6.66666667,4.10129032 6.90833333,4.78903226 7.31666667,5.35096774 C5.69166667,6.29032258 4.58333333,8.04322581 4.58333333,10.0645161 C4.58333333,11.7670968 5.36666667,13.2851613 6.59166667,14.2832258 C4.09166667,15.1722581 0.416666667,18.9380645 0.416666667,25.5806452 L19.5833333,25.5806452 C19.5833333,18.9380645 15.9083333,15.1722581 13.4083333,14.2832258 C14.6333333,13.2851613 15.4166667,11.7670968 15.4166667,10.0645161 C15.4166667,8.04322581 14.3083333,6.29032258 12.6833333,5.35096774 C13.0916667,4.78903226 13.3333333,4.10129032 13.3333333,3.35483871 C13.3333333,1.50129032 11.8416667,0 10,0 Z" /> </g> </symbol><symbol id="p-bk" viewBox="0 0 40 40"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(5.000000, 5.000000)" stroke-width="1.5"> <line x1="15" y1="4.96764706" x2="15" y2="0" stroke="#000000" /> <path d="M15,16.7647059 C15,16.7647059 18.8571429,10.1470588 17.5714286,7.5 C17.5714286,7.5 16.7142857,5.29411765 15,5.29411765 C13.2857143,5.29411765 12.4285714,7.5 12.4285714,7.5 C11.1428571,10.1470588 15,16.7647059 15,16.7647059" stroke="#000000" fill="#000000" /> <path d="M5.57142857,27.3529412 C10.2857143,30.4411765 18.8571429,30.4411765 23.5714286,27.3529412 L23.5714286,21.1764706 C23.5714286,21.1764706 31.2857143,17.2058824 28.7142857,11.9117647 C25.2857143,6.17647059 17.1428571,8.82352941 15,15.4411765 L15,18.5294118 L15,15.4411765 C12,8.82352941 3.85714286,6.17647059 1.28571429,11.9117647 C-1.28571429,17.2058824 5.57142857,20.7352941 5.57142857,20.7352941 L5.57142857,27.3529412 Z" stroke="#000000" fill="#000000" /> <line x1="12.8571429" y1="1.76470588" x2="17.1428571" y2="1.76470588" stroke="#000000" /> <path d="M23.1428571,20.7352941 C23.1428571,20.7352941 30.4285714,17.2058824 28.3114286,12.2205882 C24.9857143,7.05882353 17.1428571,10.5882353 15,16.3235294 L15.0085714,18.1764706 L15,16.3235294 C12.8571429,10.5882353 4.20514286,7.05882353 1.71171429,12.2205882 C-0.428571429,17.2058824 5.87142857,20.1617647 5.87142857,20.1617647" stroke="#FFFFFF" /> <path d="M5.57142857,21.1764706 C10.2857143,18.5294118 18.8571429,18.5294118 23.5714286,21.1764706 M5.57142857,24.2647059 C10.2857143,21.6176471 18.8571429,21.6176471 23.5714286,24.2647059 M5.57142857,27.3529412 C10.2857143,24.7058824 18.8571429,24.7058824 23.5714286,27.3529412" stroke="#FFFFFF" /> </g> </symbol><symbol id="p-bq" viewBox="0 0 40 40"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(3.000000, 4.000000)"> <g fill="#000000"> <ellipse cx="2.61538462" cy="6.22222222" rx="2.3974359" ry="2.44444444" /> <ellipse cx="9.58974359" cy="3.55555556" rx="2.3974359" ry="2.44444444" /> <ellipse cx="17" cy="2.66666667" rx="2.3974359" ry="2.44444444" /> <ellipse cx="24.4102564" cy="3.55555556" rx="2.3974359" ry="2.44444444" /> <ellipse cx="31.3846154" cy="6.22222222" rx="2.3974359" ry="2.44444444" /> </g> <path d="M5.23076923,18.6666667 C12.6410256,17.3333333 23.5384615,17.3333333 28.7692308,18.6666667 L30.9487179,7.55555556 L24.4102564,17.7777778 L24.1487179,5.24444444 L19.6153846,17.3333333 L17,4.44444444 L14.3846154,17.3333333 L9.85128205,5.24444444 L9.58974359,17.7777778 L3.05128205,7.55555556 L5.23076923,18.6666667 Z" stroke="#000000" stroke-width="1.5" fill="#000000" /> <path d="M5.23076923,18.6666667 C5.23076923,20.4444444 6.53846154,20.4444444 7.41025641,22.2222222 C8.28205128,23.5555556 8.28205128,23.1111111 7.84615385,25.3333333 C6.53846154,26.2222222 6.53846154,27.5555556 6.53846154,27.5555556 C5.23076923,28.8888889 6.97435897,29.7777778 6.97435897,29.7777778 C12.6410256,30.6666667 21.3589744,30.6666667 27.025641,29.7777778 C27.025641,29.7777778 28.3333333,28.8888889 27.025641,27.5555556 C27.025641,27.5555556 27.4615385,26.2222222 26.1538462,25.3333333 C25.7179487,23.1111111 25.7179487,23.5555556 26.5897436,22.2222222 C27.4615385,20.4444444 28.7692308,20.4444444 28.7692308,18.6666667 C21.3589744,17.3333333 12.6410256,17.3333333 5.23076923,18.6666667 Z" stroke="#000000" stroke-width="1.5" fill="#000000" /> <path d="M6.97435897,29.7777778 C13.4672777,32.080866 20.5327223,32.080866 27.025641,29.7777778" stroke="#000000" stroke-width="1.5" /> <path d="M6.97435897,21.3333333 C13.4672777,19.0302452 20.5327223,19.0302452 27.025641,21.3333333" stroke="#FFFFFF" stroke-width="1.5" /> <line x1="8.28205128" y1="23.5555556" x2="25.7179487" y2="23.5555556" stroke="#FFFFFF" stroke-width="1.5" /> <path d="M7.41025641,26.2222222 C13.6372326,28.3241535 20.3627674,28.3241535 26.5897436,26.2222222" stroke="#FFFFFF" stroke-width="1.5" /> <path d="M6.53846154,28.8888889 C13.2948481,31.4031829 20.7051519,31.4031829 27.4615385,28.8888889" stroke="#FFFFFF" stroke-width="1.5" /> </g> </symbol><symbol id="p-bb" viewBox="0 0 40 40"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 5.000000)" stroke-width="1.5"> <g fill="#000000" stroke="#000000"> <path d="M2.54545455,27.3529412 C5.42181818,26.4970588 11.1236364,27.7323529 14,25.5882353 C16.8763636,27.7323529 22.5781818,26.4970588 25.4545455,27.3529412 C25.4545455,27.3529412 26.8545455,27.8294118 28,29.1176471 C27.4230303,29.9735294 26.6,29.9911765 25.4545455,29.5588235 C22.5781818,28.7029412 16.8763636,29.9647059 14,28.6764706 C11.1236364,29.9647059 5.42181818,28.7029412 2.54545455,29.5588235 C1.39660606,29.9911765 0.574424242,29.9735294 0,29.1176471 C1.14884848,27.4058824 2.54545455,27.3529412 2.54545455,27.3529412 Z" /> <path d="M7.63636364,23.8235294 C9.75757576,26.0294118 18.2424242,26.0294118 20.3636364,23.8235294 C20.7878788,22.5 20.3636364,22.0588235 20.3636364,22.0588235 C20.3636364,19.8529412 18.2424242,18.5294118 18.2424242,18.5294118 C22.9090909,17.2058824 23.3333333,8.38235294 14,4.85294118 C4.66666667,8.38235294 5.09090909,17.2058824 9.75757576,18.5294118 C9.75757576,18.5294118 7.63636364,19.8529412 7.63636364,22.0588235 C7.63636364,22.0588235 7.21212121,22.5 7.63636364,23.8235294 Z" /> <path d="M16.1212121,2.64705882 C16.1212121,3.86533401 15.1715131,4.85294118 14,4.85294118 C12.8284869,4.85294118 11.8787879,3.86533401 11.8787879,2.64705882 C11.8787879,1.42878364 12.8284869,0.441176471 14,0.441176471 C15.1715131,0.441176471 16.1212121,1.42878364 16.1212121,2.64705882 Z" /> </g> <path d="M9.75757576,18.5294118 L18.2424242,18.5294118 M7.63636364,22.0588235 L20.3636364,22.0588235 M14,9.26470588 L14,13.6764706 M11.8787879,11.4705882 L16.1212121,11.4705882" stroke="#FFFFFF" /> </g> </symbol><symbol id="p-bn" viewBox="0 0 40 40"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 6.000000)"> <path d="M13.5757576,2.63636364 C22.4848485,3.51515152 27.5757576,9.66666667 27.1515152,28.1212121 L7.63636364,28.1212121 C7.63636364,20.2121212 16.1212121,22.4090909 14.4242424,9.66666667" stroke="#000000" stroke-width="1.5" fill="#000000" /> <path d="M15.2727273,9.66666667 C15.5951515,12.2239394 10.5636364,16.1433333 8.48484848,17.5757576 C5.93939394,19.3333333 6.09212121,21.389697 4.24242424,21.0909091 C3.35830303,20.2648485 5.43878788,18.4193939 4.24242424,18.4545455 C3.39393939,18.4545455 4.40363636,19.5354545 3.39393939,20.2121212 C2.54545455,20.2121212 -0.00254545455,21.0909091 -1.90580876e-06,16.6969697 C-1.90580876e-06,14.9393939 5.09090909,6.15151515 5.09090909,6.15151515 C5.09090909,6.15151515 6.69454545,4.48181818 6.78787879,3.07575758 C6.16848485,2.20224242 6.36363636,1.31818182 6.36363636,0.439393939 C7.21212121,-0.439393939 8.90909091,2.63636364 8.90909091,2.63636364 L10.6060606,2.63636364 C10.6060606,2.63636364 11.2678788,0.885818182 12.7272727,0 C13.5757576,0 13.5757576,2.63636364 13.5757576,2.63636364" stroke="#000000" stroke-width="1.5" fill="#000000" /> <path d="M2.96969697,16.2575758 C2.96969697,16.5002463 2.77975717,16.6969697 2.54545455,16.6969697 C2.31115192,16.6969697 2.12121212,16.5002463 2.12121212,16.2575758 C2.12121212,16.0149052 2.31115192,15.8181818 2.54545455,15.8181818 C2.77975717,15.8181818 2.96969697,16.0149052 2.96969697,16.2575758 Z" stroke="#FFFFFF" stroke-width="1.5" fill="#FFFFFF" /> <path d="M7.6363543,7.46969697 C7.6363543,8.19769267 7.44641868,8.78784979 7.21212121,8.78784979 C6.97782375,8.78784979 6.78788812,8.19769267 6.78788812,7.46969697 C6.78788812,6.74170127 6.97782375,6.15154415 7.21212121,6.15154415 C7.44641868,6.15154415 7.6363543,6.74170127 7.6363543,7.46969697 L7.6363543,7.46969697 Z" stroke="#FFFFFF" stroke-width="1.499967" fill="#FFFFFF" transform="translate(7.212121, 7.469697) rotate(30.000728) translate(-7.212121, -7.469697) " /> <path d="M15.7393939,2.98787879 L15.3575758,4.26212121 L15.7818182,4.39393939 C18.4545455,5.27272727 20.5757576,6.58212121 22.4848485,10.3257576 C24.3939394,14.0693939 25.2424242,19.3860606 24.8181818,28.1212121 L24.7757576,28.5606061 L26.6848485,28.5606061 L26.7272727,28.1212121 C27.1515152,19.2806061 25.9806061,13.3136364 23.969697,9.36787879 C21.9587879,5.42212121 19.0569697,3.53272727 16.1721212,3.07575758 L15.7393939,2.98787879 Z" fill="#FFFFFF" /> </g> </symbol><symbol id="p-br" viewBox="0 0 40 40"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(9.000000, 8.000000)"> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="0 26 22 26 22 23.4 0 23.4" /> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="2.85185185 19.9333333 4.07407407 17.7666667 17.9259259 17.7666667 19.1481481 19.9333333" /> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="2.44444444 23.4 2.44444444 19.9333333 19.5555556 19.9333333 19.5555556 23.4" /> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="4.07407407 17.7666667 4.07407407 6.5 17.9259259 6.5 17.9259259 17.7666667" /> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="4.07407407 6.5 1.62962963 4.33333333 20.3703704 4.33333333 17.9259259 6.5" /> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="1.62962963 4.33333333 1.62962963 0 4.88888889 0 4.88888889 1.73333333 8.96296296 1.73333333 8.96296296 0 13.037037 0 13.037037 1.73333333 17.1111111 1.73333333 17.1111111 0 20.3703704 0 20.3703704 4.33333333" /> <polyline stroke="#FFFFFF" points="2.44444444 22.9666667 19.5555556 22.9666667 19.5555556 22.9666667" /> <line x1="3.25925926" y1="19.5" x2="18.7407407" y2="19.5" stroke="#FFFFFF" /> <line x1="4.07407407" y1="17.7666667" x2="17.9259259" y2="17.7666667" stroke="#FFFFFF" /> <line x1="4.07407407" y1="6.5" x2="17.9259259" y2="6.5" stroke="#FFFFFF" /> <line x1="1.62962963" y1="4.33333333" x2="20.3703704" y2="4.33333333" stroke="#FFFFFF" /> </g> </symbol><symbol id="p-bp" viewBox="0 0 40 40"><g transform="translate(10.000000, 8.000000)" fill="#000000" stroke="#000000" stroke-linecap="round" stroke-width="1.5"> <path d="M10,0 C8.15833333,0 6.66666667,1.50129032 6.66666667,3.35483871 C6.66666667,4.10129032 6.90833333,4.78903226 7.31666667,5.35096774 C5.69166667,6.29032258 4.58333333,8.04322581 4.58333333,10.0645161 C4.58333333,11.7670968 5.36666667,13.2851613 6.59166667,14.2832258 C4.09166667,15.1722581 0.416666667,18.9380645 0.416666667,25.5806452 L19.5833333,25.5806452 C19.5833333,18.9380645 15.9083333,15.1722581 13.4083333,14.2832258 C14.6333333,13.2851613 15.4166667,11.7670968 15.4166667,10.0645161 C15.4166667,8.04322581 14.3083333,6.29032258 12.6833333,5.35096774 C13.0916667,4.78903226 13.3333333,4.10129032 13.3333333,3.35483871 C13.3333333,1.50129032 11.8416667,0 10,0 Z" /> </g> </symbol>
+</defs>
+</svg>
+<div id="root"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+<noscript><p style="padding:20px">Este aplicativo precisa de JavaScript.</p></noscript>
 <script src="chess.js"></script>
-<script>
-{
-const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=(n,d=0)=>n==null||isNaN(n)?'–':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
-const VAL={p:0,n:3,b:3,r:5,q:9,k:0};
-const PH={o:'Abertura',m:'Meio-jogo',e:'Final'};
-const CLS={b:'Erro grave',m:'Erro',i:'Imprecisão'};
-const LS='xadrez-analise-v1',LSP='xadrez-pendentes-v1';
-const S={user:'',games:{},plan:{},fetched:{},tab:'resumo',tagSel:'all',open:null};
-let pending=[],busy=false,cancel=false,engine=null,DB=null,UID=null;
-
-const TAGS={
- deixou_peca:{n:'Peça deixada sem defesa',d:'Depois do seu lance, a melhor resposta do adversário captura uma peça sua.',como:['Antes de soltar a peça, pergunte: “o que fica desprotegido depois deste lance?”','Confira cada peça sua atacada e quantas vezes ela está defendida.','10 min por dia de exercícios de “peça pendurada” e de contagem de atacantes e defensores.']},
- tatica_perdida:{n:'Lance forçado que passou',d:'O melhor lance era um xeque ou uma captura, e você jogou outra coisa perdendo vantagem.',como:['Em cada lance, liste primeiro xeques, capturas e ameaças, nos dois lados.','20 min por dia de táticas por tema: garfo, cravada, espeto, ataque descoberto, desvio.','Ao revisar, refaça a posição dos momentos abaixo sem olhar a resposta.']},
- mate_permitido:{n:'Permitiu mate',d:'Depois do seu lance, o adversário passou a ter um mate forçado.',como:['Antes de cada lance, olhe todos os xeques que o adversário pode dar.','Mantenha o rei protegido: evite abrir os peões do roque sem motivo.','Estude padrões de mate defensivos: casa de fuga (luft), mate de corredor.']},
- mate_perdido:{n:'Mate perdido',d:'Havia mate forçado em até 6 lances e você jogou um lance que deixou o mate escapar.',como:['Quando o rei adversário estiver exposto, procure primeiro os xeques.','Resolva 10 problemas de mate em 2 e em 3 por dia.','Aprenda os padrões: corredor, sufocado, Anastasia, árabe, dama e bispo.']},
- mate_lento:{n:'Mate mais lento',d:'Você manteve o mate, mas escolheu um caminho mais longo que o mais curto possível.',como:['Antes de dar o xeque, compare as opções: qual fecha a rede mais rápido?','Treine finalizações: mate em 2 e 3 exigem achar o caminho mais curto.','Em partidas rápidas, o mate curto economiza tempo e evita contragolpes.']},
- pressa:{n:'Lance rápido demais',d:'Erro feito em poucos segundos, quando ainda havia tempo no relógio.',como:['Regra pessoal: se há captura ou xeque possível, gaste pelo menos 5 a 10 segundos.','Em posições tensas, faça a verificação de segurança antes de mover.','Prefira ritmos com incremento (por exemplo 10+5) enquanto ajusta o hábito.']},
- apuro_tempo:{n:'Erro com pouco tempo',d:'Erro com menos de 10% do tempo inicial no relógio.',como:['Gaste menos tempo na abertura: use um repertório que você conhece.','Meta de relógio: ter pelo menos 40% do tempo ao chegar ao lance 20.','Jogue algumas partidas em ritmo mais lento para treinar o cálculo sem pressa.']},
- vitoria_escapou:{n:'Vantagem ganha que escapou',d:'Você chegou a ter mais de 90% de chance de vencer e não venceu.',como:['Com vantagem, troque peças (não peões) e simplifique.','Antes de cada lance numa posição ganha, verifique as ameaças do adversário.','Estude finais básicos para converter: rei e peão, torre contra peões.']},
- sem_roque:{n:'Rei no centro',d:'Você não rocou nos primeiros 15 lances com as damas ainda no tabuleiro.',como:['Na abertura: desenvolva cavalos e bispos e roque até o lance 10.','Evite mover a mesma peça duas vezes antes de completar o desenvolvimento.','Revise as aberturas da aba Fases em que isso mais aconteceu.']}
-};
-const BANDS=[
- {max:800,nome:'até 800',meta:800,foco:['Não deixar peças desprotegidas: antes de cada lance, conferir o que o adversário ataca.','Mates básicos: dama e rei contra rei, torre e rei contra rei.','Abertura por princípios: centro, cavalos e bispos para fora, roque até o lance 10.']},
- {max:1200,nome:'800 a 1200',meta:1200,foco:['Táticas básicas todo dia, 20 minutos: garfo, cravada, espeto, ataque descoberto.','Verificação de xeques, capturas e ameaças antes de cada lance, dos dois lados.','Mates em 1 e em 2; mate com torre.']},
- {max:1600,nome:'1200 a 1600',meta:1600,foco:['Calcular 2 a 3 lances nas posições com capturas e xeques.','Finais essenciais: oposição, regra do quadrado, posições de Lucena e Philidor.','Repertório pequeno: uma defesa contra 1.e4 e uma contra 1.d4, revisando onde você errou cedo.','Gestão do relógio: guardar tempo para o meio-jogo.']},
- {max:2000,nome:'1600 a 2000',meta:2000,foco:['Planos de meio-jogo a partir da estrutura de peões.','Finais de torre e de peças menores.','Profilaxia: antes de jogar, perguntar o que o adversário quer fazer.']},
- {max:1e9,nome:'acima de 2000',meta:null,foco:['Preparação de aberturas com análise própria.','Cálculo longo com visualização (exercícios de olhos fechados).','Revisão profunda das derrotas com o motor só no fim.']}
-];
-
-/* ---------- storage ---------- */
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({user:S.user,games:S.games,plan:S.plan,fetched:S.fetched}))}catch(e){}}
-function savePend(){try{localStorage.setItem(LSP,JSON.stringify(pending.map(g=>g.raw)))}catch(e){}}
-function keyOf(id){let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))|0;return 'g'+(h>>>0).toString(36)+id.replace(/\D/g,'').slice(-12)}
-async function saveDoc(k,obj){if(!DB)return;try{await DB.collection('data/users/'+UID).doc(k).set(JSON.parse(JSON.stringify(obj)))}catch(e){console.warn(e)}}
-function saveMeta(){saveLocal();saveDoc('meta',{kind:'meta',user:S.user,plan:S.plan,fetched:S.fetched})}
-try{const o=JSON.parse(localStorage.getItem(LS)||'null');if(o){S.user=o.user||'';S.games=o.games||{};S.plan=o.plan||{};S.fetched=o.fetched||{}}}catch(e){}
-try{const r=JSON.parse(localStorage.getItem(LSP)||'[]');for(const t of r){const g=parseGame(t);if(g&&!S.games[g.id])pending.push(g)}}catch(e){}
-
-/* ---------- PGN ---------- */
-function splitPGN(txt){return txt.replace(/\r/g,'').split(/\n\s*\n(?=\[)/).map(s=>s.trim()).filter(s=>s.startsWith('['))}
-function material(ch){let m=0,q=0;for(const row of ch.board())for(const p of row)if(p){m+=VAL[p.type];if(p.type==='q')q++}return{m,q}}
-function phaseOf(ch,full){const {m,q}=material(ch);if(m<=26||(q===0&&m<=34))return 'e';if(full<=12)return 'o';return 'm'}
-function parseTC(tc){if(!tc||tc==='-'||tc.includes('/'))return{base:null,inc:0,cls:'daily'};const [b,i]=tc.split('+').map(Number);const t=b+40*(i||0);return{base:b,inc:i||0,cls:t<180?'bullet':t<600?'blitz':'rapid'}}
-function parseGame(raw){
- const H={};raw.replace(/^\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]\s*$/gm,(_,k,v)=>{H[k]=v;return''});
- if(H.Variant&&!/standard/i.test(H.Variant))return null;
- const body=raw.replace(/^\[.*\]\s*$/gm,'').trim();
- const ch=new Chess();if(H.SetUp==='1'&&H.FEN&&!ch.load(H.FEN))return null;
- const toks=body.replace(/\([^()]*\)/g,' ').match(/\{[^}]*\}|[^\s{}]+/g)||[];
- const plies=[];const tc=parseTC(H.TimeControl);
- for(let t of toks){
-  if(t[0]==='{'){const m=/%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(t);if(m&&plies.length)plies[plies.length-1].clk=+m[1]*3600+ +m[2]*60+ +m[3];continue}
-  t=t.replace(/^\d+\.+/,'').replace(/[!?]+$/,'');if(!t||/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t)||/^\$\d+$/.test(t))continue;
-  const fen=ch.fen(),full=+fen.split(' ')[5],ph=phaseOf(ch,full);
-  const mv=ch.move(t,{sloppy:true});if(!mv)return null;
-  plies.push({fen,san:mv.san,u:mv.from+mv.to+(mv.promotion||''),c:mv.color,full,ph,flags:mv.flags});
- }
- if(plies.length<6)return null;
- const id=H.Link||[H.White,H.Black,H.UTCDate||H.Date,H.UTCTime||H.StartTime||'',plies.length].join('|');
- const d=(H.UTCDate||H.Date||'').replace(/\./g,'-'),tm=H.UTCTime||'12:00:00';
- const ts=Date.parse(d+'T'+tm+'Z')||0;
- const opening=H.ECOUrl?decodeURIComponent(H.ECOUrl.split('/').pop()).split('-').reduce((a,w)=>a.stop||/^\d/.test(w)?(a.stop=1,a):(a.w.push(w),a),{w:[]}).w.join(' '):(H.Opening||H.ECO||'Desconhecida');
- return{id,raw,H,plies,final:ch.fen(),mate:ch.in_checkmate(),tc,ts,opening};
-}
-
-/* ---------- engine ---------- */
-class Engine{
- constructor(){
-  const src=document.getElementById('sf-src');
-  if(src)this.w=new Worker(URL.createObjectURL(new Blob([src.textContent],{type:'text/javascript'})));
-  else try{this.w=new Worker('stockfish.js')}catch(e){this.w=new Worker(URL.createObjectURL(new Blob(['importScripts('+JSON.stringify(new URL('stockfish.js',location.href).href)+')'],{type:'text/javascript'})))}
-  this.h=null;this.w.onmessage=e=>this.h&&this.h(String(e.data));
-  this.ready=new Promise(r=>{this.h=l=>{if(l.trim()==='readyok'){this.h=null;r()}}});
-  ['uci','setoption name Hash value 32','isready'].forEach(c=>this.w.postMessage(c));
- }
- go(fen,depth){return new Promise(res=>{let last={t:'cp',v:0};this.h=l=>{if(l.startsWith('info ')&&l.includes(' score ')&&!/bound/.test(l)){const m=/score (cp|mate) (-?\d+)/.exec(l);if(m)last={t:m[1],v:+m[2]}}else if(l.startsWith('bestmove')){this.h=null;const b=l.split(/\s+/)[1];res({...last,best:b&&b!=='(none)'?b:null})}};this.w.postMessage('position fen '+fen);this.w.postMessage('go depth '+depth+' movetime 4000')})}
- stop(){this.w.postMessage('stop')}
-}
-async function evalPos(fen,depth){
- const ch=new Chess(fen),s=fen.split(' ')[1]==='w'?1:-1;
- if(ch.in_checkmate())return{cp:-10000*s,mate:null,end:'mate',best:null};
- if(ch.game_over())return{cp:0,mate:null,end:'draw',best:null};
- const r=await engine.go(fen,depth);
- return r.t==='mate'?{cp:null,mate:r.v*s,best:r.best}:{cp:r.v*s,mate:null,best:r.best};
-}
-
-/* ---------- analysis ---------- */
-const wp=cp=>50+50*(2/(1+Math.exp(-0.00368208*Math.max(-4000,Math.min(4000,cp))))-1);
-const cpOf=e=>e.mate!=null?(e.mate>0?10000-e.mate*10:-10000-e.mate*10):e.cp;
-function uciSan(fen,u){if(!u)return null;const ch=new Chess(fen);const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});return m?m.san:null}
-function label(p){return p.full+(p.c==='w'?'. ':'... ')+p.san}
-function myColor(g,user){const u=user.toLowerCase();if((g.H.White||'').toLowerCase()===u)return 'w';if((g.H.Black||'').toLowerCase()===u)return 'b';return null}
-function analyse(g,E,me,depth){
- const U=e=>me==='w'?e:{cp:e.cp==null?null:-e.cp,mate:e.mate==null?null:-e.mate,end:e.end,best:e.best};
- const z=()=>({n:0,acc:0,b:0,m:0,i:0});
- const res=g.H.Result,won=(res==='1-0'&&me==='w')||(res==='0-1'&&me==='b'),draw=res==='1/2-1/2';
- const term=(g.H.Termination||'').replace(/^.*?\b(won|drawn|game abandoned)\b/i,'$1');
- const S2={id:g.id,ts:g.ts,date:(g.H.UTCDate||g.H.Date||'').replace(/\./g,'-'),me,opp:me==='w'?g.H.Black:g.H.White,elo:+(me==='w'?g.H.WhiteElo:g.H.BlackElo)||null,oelo:+(me==='w'?g.H.BlackElo:g.H.WhiteElo)||null,res:won?'win':draw?'draw':'loss',term,tc:g.H.TimeControl||'',cls:g.tc.cls,opening:g.opening,eco:g.H.ECO||'',link:/^https:\/\//.test(g.H.Link||'')?g.H.Link:'',plies:g.plies.length,depth,phase:{o:z(),m:z(),e:z()},errs:[],mates:[],tags:{},mateCh:0,mateOk:0,acc:0,maxWp:0};
- const last={w:g.tc.base,b:g.tc.base};let accSum=0,accN=0,castled=false;
- const tag=(t,o)=>{S2.tags[t]=(S2.tags[t]||0)+1;o&&o.tags.push(t)};
- g.plies.forEach((p,i)=>{
-  if(p.clk!=null){if(last[p.c]!=null)p.spent=Math.max(0,Math.round((last[p.c]-p.clk+g.tc.inc)*10)/10);last[p.c]=p.clk}
-  if(p.c!==me)return;
-  if(/[kq]/.test(p.flags)&&i<30)castled=true;
-  const b=U(E[i]),a=U(E[i+1]);const wb=wp(cpOf(b)),wa=wp(cpOf(a));S2.maxWp=Math.max(S2.maxWp,wb);
-  const drop=Math.max(0,wb-wa),acc=Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*drop)-3.1669));
-  const P=S2.phase[p.ph];P.n++;P.acc+=acc;accSum+=acc;accN++;
-  const cls=drop>=30?'b':drop>=20?'m':drop>=10?'i':null;if(cls)P[cls]++;
-  const bestSan=uciSan(p.fen,E[i].best);
-  const o={i,mv:label(p),san:p.san,best:bestSan,u:p.u,bu:E[i].best,cls,drop:Math.round(drop),ph:p.ph,fen:p.fen,clk:p.clk??null,spent:p.spent??null,wb:Math.round(wb),wa:Math.round(wa),tags:[]};
-  let keep=cls==='b'||cls==='m';
-  if(b.mate>0&&b.mate<=6){
-   S2.mateCh++;
-   if(a.end==='mate'||(a.mate>0&&a.mate<=b.mate-1))S2.mateOk++;
-   else{const kind=a.mate>0?'mate_lento':'mate_perdido';tag(kind,o);keep=true;S2.mates.push({i,mv:label(p),n:b.mate,kind,after:a.mate>0?a.mate:null,san:p.san,best:bestSan,u:p.u,bu:E[i].best,fen:p.fen,ph:p.ph})}
-  }
-  if(cls==='b'||cls==='m'){
-   if(a.mate<0&&!(b.mate<0))tag('mate_permitido',o);
-   const ob=E[i+1].best;if(ob){const nx=new Chess(g.plies[i+1]?g.plies[i+1].fen:g.final);const pc=nx.get(ob.slice(2,4));if(pc&&pc.color===me&&VAL[pc.type]>=3)tag('deixou_peca',o)}
-   if(bestSan&&bestSan!==p.san&&/[x+#]/.test(bestSan)&&!o.tags.some(t=>t.startsWith('mate')))tag('tatica_perdida',o);
-   const base=g.tc.base;
-   if(base&&p.spent!=null&&p.spent<(base>=600?5:base>=180?2.5:1)&&p.clk>base*.1)tag('pressa',o);
-   if(base&&p.clk!=null&&p.clk<Math.max(10,base*.1))tag('apuro_tempo',o);
-  }
-  if(keep)S2.errs.push(o);
- });
- if(S2.maxWp>=90&&S2.res!=='win')tag('vitoria_escapou');
- if(!castled&&g.plies.length>=30){const q=material(new Chess(g.plies[29].fen)).q;if(q===2)tag('sem_roque')}
- S2.acc=accN?accSum/accN:null;S2.maxWp=Math.round(S2.maxWp);
- S2.errs.sort((x,y)=>y.drop-x.drop);S2.errs=S2.errs.slice(0,14);
- return S2;
-}
-
-/* ---------- import ---------- */
-function setStatus(t){$('#status').textContent=t}
-function inferUser(gs){const c={};gs.forEach(g=>[g.H.White,g.H.Black].forEach(n=>{if(n)c[n.toLowerCase()]=(c[n.toLowerCase()]||0)+1}));let best='',n=0;for(const k in c)if(c[k]>n){n=c[k];best=k}return n>=Math.min(2,gs.length)?best:''}
-function importText(txt,quiet){
- const blocks=splitPGN(txt);let add=0,skip=0,dup=0;const gs=[];
- for(const b of blocks){const g=parseGame(b);if(!g){skip++;continue}gs.push(g)}
- if(!S.user&&gs.length){S.user=inferUser(gs);$('#user').value=S.user;updLinks();saveMeta()}
- for(const g of gs){if(S.games[g.id]||pending.some(x=>x.id===g.id)){dup++;continue}if(S.user&&!myColor(g,S.user)){skip++;continue}pending.push(g);add++}
- savePend();if(quiet)return add;
- setStatus(`${add} partida(s) importada(s)`+(dup?`, ${dup} repetida(s)`:'')+(skip?`, ${skip} ignorada(s) (variante, sem lances ou de outro jogador)`:'')+`. ${pending.length} aguardando análise.`);
- return add;
-}
-function updLinks(){
- const u=($('#user').value||'').trim();const el=$('#links');
- if(!/^[\w-]{2,30}$/.test(u)){el.innerHTML='<span>Digite o usuário para ver os links dos últimos 12 meses.</span>';return}
- const now=new Date();let h='';
- for(let k=0;k<12;k++){const d=new Date(now.getFullYear(),now.getMonth()-k,1);const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0');h+=`<a href="https://api.chess.com/pub/player/${encodeURIComponent(u.toLowerCase())}/games/${y}/${m}/pgn" target="_blank" rel="noopener">${m}/${y}</a>`}
- h+=`<a href="https://api.chess.com/pub/player/${encodeURIComponent(u.toLowerCase())}/games/archives" target="_blank" rel="noopener">todos os meses</a>`;
- el.innerHTML=h;
-}
-$('#user').value=S.user;updLinks();
-$('#user').addEventListener('input',updLinks);
-$('#user').addEventListener('change',()=>{S.user=$('#user').value.trim();saveMeta()});
-async function readFiles(fs){let t='';for(const f of fs)t+='\n\n'+await f.text();importText(t);render()}
-$('#file').addEventListener('change',e=>readFiles(e.target.files));
-const dz=$('#drop');
-dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('on')});
-dz.addEventListener('dragleave',()=>dz.classList.remove('on'));
-dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('on');readFiles(e.dataTransfer.files)});
-$('#addPaste').addEventListener('click',()=>{const t=$('#paste').value;if(!t.trim())return;importText(t);$('#paste').value='';render()});
-
-const API='https://api.chess.com/pub/player/';
-function recentMonth(ym){const d=new Date(),p=new Date(d.getFullYear(),d.getMonth()-1,1);const f=x=>x.getFullYear()+'/'+String(x.getMonth()+1).padStart(2,'0');return ym>=f(p)}
-async function getJSON(u){const r=await fetch(u);if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e}return r.json()}
-async function fetchGames(auto){
- if(busy)return;const u=($('#user').value||'').trim().toLowerCase();
- if(!/^[\w-]{2,30}$/.test(u)){if(!auto)setStatus('Digite um usuário válido.');return}
- if(u!==S.user.toLowerCase()){S.user=u;S.fetched={}}saveMeta();
- busy=true;$('#fetch').disabled=true;let add=0;
- try{
-  setStatus('Buscando a lista de meses…');let arch;
-  try{arch=(await getJSON(API+encodeURIComponent(u)+'/games/archives')).archives||[]}
-  catch(e){
-   if(e.status===404)setStatus('Usuário não encontrado.');
-   else if(e.status)setStatus('A API respondeu '+e.status+'. Tente de novo em alguns minutos.');
-   else{setStatus('Esta página não consegue acessar a API daqui (o claude.ai bloqueia). Use a versão em arquivo do site ou importe o PGN manualmente.');$('#manual').open=true}
-   return;
-  }
-  const sel=arch.slice(-+$('#months').value);
-  for(const [k,url] of sel.entries()){
-   const ym=url.slice(-7);if(S.fetched[ym]&&!recentMonth(ym))continue;
-   setStatus(`Baixando partidas de ${ym.slice(5)}/${ym.slice(0,4)} (${k+1} de ${sel.length})…`);
-   let data;try{data=await getJSON(url)}catch(e){continue}
-   add+=importText((data.games||[]).map(g=>g.pgn).filter(Boolean).join('\n\n'),true);
-   if(!recentMonth(ym))S.fetched[ym]=1;
-  }
-  saveMeta();
-  setStatus(`${add} partida(s) nova(s) encontrada(s). ${pending.length} aguardando análise.`);
- }finally{busy=false;$('#fetch').disabled=false}
- render();
- if(pending.length)run();
-}
-$('#fetch').addEventListener('click',()=>fetchGames(false));
-async function run(){
- if(busy)return;S.user=$('#user').value.trim()||S.user;
- if(!S.user){setStatus('Digite seu usuário para o site saber qual lado é você.');return}
- const todo=pending.filter(g=>myColor(g,S.user)&&!S.games[g.id]).sort((a,b)=>b.ts-a.ts).slice(0,+$('#qty').value);
- if(!todo.length){setStatus('Nenhuma partida pendente. Importe arquivos PGN primeiro.');return}
- busy=true;cancel=false;$('#go').disabled=true;$('#stop').hidden=false;
- const depth=+$('#depth').value;
- try{
-  setStatus('Carregando o motor…');engine=engine||new Engine();await engine.ready;
-  const total=todo.reduce((s,g)=>s+g.plies.length+1,0);let done=0;const t0=Date.now();
-  for(const [k,g] of todo.entries()){
-   const me=myColor(g,S.user);const fens=g.plies.map(p=>p.fen).concat(g.final);const E=[];
-   engine.w.postMessage('ucinewgame');
-   for(let i=0;i<fens.length;i++){
-    if(cancel)break;
-    E.push(await evalPos(fens[i],depth));done++;
-    const el=(Date.now()-t0)/done*(total-done)/1000;
-    $('#prog').style.width=(done/total*100).toFixed(1)+'%';
-    setStatus(`Partida ${k+1} de ${todo.length} · posição ${i+1} de ${fens.length} · cerca de ${el<90?Math.ceil(el)+' s':Math.ceil(el/60)+' min'} restantes`);
-   }
-   if(cancel)break;
-   const sum=analyse(g,E,me,depth);S.games[g.id]=sum;pending=pending.filter(x=>x.id!==g.id);
-   saveLocal();savePend();saveDoc(keyOf(g.id),sum);render();
-  }
-  setStatus(cancel?'Análise interrompida. As partidas já analisadas foram salvas.':`Pronto. ${Object.keys(S.games).length} partidas analisadas; ${pending.length} pendentes.`);
- }catch(e){console.error(e);setStatus('Erro na análise: '+e.message)}
- busy=false;$('#go').disabled=false;$('#stop').hidden=true;$('#prog').style.width='0';
-}
-$('#go').addEventListener('click',run);
-$('#stop').addEventListener('click',()=>{cancel=true;engine&&engine.stop()});
-
-/* ---------- aggregates ---------- */
-function list(){return Object.values(S.games).sort((a,b)=>a.ts-b.ts)}
-function rate(gs,t){return gs.length?gs.reduce((s,g)=>s+(g.tags[t]||0),0)/gs.length:0}
-function phaseStats(gs,ph){let n=0,acc=0,b=0,m=0,i=0;gs.forEach(g=>{const P=g.phase[ph];n+=P.n;acc+=P.acc;b+=P.b;m+=P.m;i+=P.i});return{n,acc:n?acc/n:null,b:b/(gs.length||1),m:m/(gs.length||1),err:(b+m)/(gs.length||1)}}
-function mainClass(gs){const c={};gs.forEach(g=>c[g.cls]=(c[g.cls]||0)+1);return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]}
-const CLN={bullet:'Bullet',blitz:'Blitz',rapid:'Rápida',daily:'Diária'};
-function score(gs){return gs.length?gs.reduce((s,g)=>s+(g.res==='win'?1:g.res==='draw'?.5:0),0)/gs.length*100:null}
-function weaknesses(gs){
- const w=Object.keys(TAGS).map(t=>({t,r:rate(gs,t),c:gs.reduce((s,g)=>s+(g.tags[t]||0),0)})).filter(x=>x.c>0);
- const wt={deixou_peca:1.4,mate_permitido:1.5,tatica_perdida:1.2,mate_perdido:1.3,vitoria_escapou:1.2,apuro_tempo:.9,pressa:.9,mate_lento:.6,sem_roque:.7};
- return w.sort((a,b)=>b.r*wt[b.t]-a.r*wt[a.t]);
-}
-function months(gs){const m={};gs.forEach(g=>{const k=g.date.slice(0,7);(m[k]=m[k]||[]).push(g)});return Object.keys(m).sort().map(k=>({k,gs:m[k]}))}
-
-/* ---------- drawing ---------- */
-function boardHTML(fen,flip,arrows){
- const rows=fen.split(' ')[0].split('/').map(r=>r.replace(/\d/g,d=>'1'.repeat(+d)));
- const GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};let h='';
- for(let r=0;r<8;r++)for(let f=0;f<8;f++){const R=flip?7-r:r,F=flip?7-f:f,c=rows[R][F];const pc=c!=='1'?`<span class="${c===c.toUpperCase()?'w':'b'}">${GL[c.toLowerCase()]}</span>`:'';h+=`<div class="${(R+F)%2?'d':'l'}">${pc}</div>`}
- const xy=s=>{const F=s.charCodeAt(0)-97,R=8-+s[1];return[(flip?7-F:F)+.5,(flip?7-R:R)+.5]};
- let a='';(arrows||[]).forEach(([u,col],k)=>{if(!u)return;const [x1,y1]=xy(u.slice(0,2)),[x2,y2]=xy(u.slice(2,4));const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ex=x2-dx/L*.32,ey=y2-dy/L*.32;a+=`<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width=".16" stroke-linecap="round" opacity=".85" marker-end="url(#ah${k})"/><defs><marker id="ah${k}" viewBox="0 0 4 4" refX="1.2" refY="2" markerWidth="3" markerHeight="3" orient="auto"><path d="M0,0L4,2L0,4z" fill="${col}"/></marker></defs>`});
- return `<div class="bd" role="img" aria-label="Posição do tabuleiro">${h}<svg viewBox="0 0 8 8">${a}</svg></div>`;
-}
-function momentHTML(o,g){
- const red=getComputedStyle(document.body).getPropertyValue('--red').trim()||'#c8321f',blue=getComputedStyle(document.body).getPropertyValue('--blue').trim()||'#2058c9';
- const t=(o.tags||[]).map(x=>`<span class="tag">${esc(TAGS[x]?.n||x)}</span>`).join('');
- const head=o.kind?(o.kind==='mate_perdido'?`Mate em ${o.n} perdido`:`Mate em ${o.n} virou mate em ${o.after}`):`${CLS[o.cls]||'Momento'} · −${o.drop}% de chance`;
- const time=o.clk!=null?` · relógio ${Math.floor(o.clk/60)}:${String(Math.floor(o.clk%60)).padStart(2,'0')}${o.spent!=null?`, gastou ${fmt(o.spent,1)} s`:''}`:'';
- return `<div class="mo">${boardHTML(o.fen,g.me==='b',[[o.u,red],[o.bu,blue]])}<h4>${esc(head)}</h4><div>Jogou <span class="played">${esc(o.mv)}</span>; melhor <span class="best">${esc(o.best||'–')}</span></div><div class="mut">${PH[o.ph]}${time}</div><div class="mut">contra ${esc(g.opp)} · ${esc(g.date)}${g.link?` · <a href="${esc(g.link)}" target="_blank" rel="noopener">abrir</a>`:''}</div><div>${t}</div></div>`;
-}
-const charts=[];
-function lineChart(el,series,opt={}){
- const draw=()=>{const W=el.clientWidth,H=el.clientHeight;if(!W)return;const ml=46,mr=16,mt=14,mb=28;
-  const pts=series.flatMap(s=>s.pts);if(!pts.length){el.innerHTML='';return}
-  let x0=Math.min(...pts.map(p=>p.x)),x1=Math.max(...pts.map(p=>p.x));if(x0===x1){x0-=1;x1+=1}
-  let y0=opt.y0??Math.min(...pts.map(p=>p.y)),y1=opt.y1??Math.max(...pts.map(p=>p.y));const pad=(y1-y0)*.1||10;if(opt.y0==null)y0=Math.floor((y0-pad)/10)*10;if(opt.y1==null)y1=Math.ceil((y1+pad)/10)*10;
-  const X=x=>ml+(x-x0)/(x1-x0)*(W-ml-mr),Y=y=>mt+(1-(y-y0)/(y1-y0))*(H-mt-mb);
-  let s='';const nt=4;for(let k=0;k<=nt;k++){const v=y0+(y1-y0)*k/nt;s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-8}" y="${Y(v)+4}" text-anchor="end">${Math.round(v)}</text>`}
-  const xt=opt.xticks||[];xt.forEach((t,k)=>{if(W<520&&k%2)return;s+=`<text x="${X(t.x)}" y="${H-8}" text-anchor="middle">${esc(t.l)}</text>`});
-  series.forEach(se=>{if(!se.pts.length)return;s+=`<path d="${se.pts.map((p,k)=>(k?'L':'M')+X(p.x).toFixed(1)+','+Y(p.y).toFixed(1)).join('')}" fill="none" stroke="${se.color}" stroke-width="${se.w||2.5}" stroke-linejoin="round"/>`;if(se.dots)se.pts.forEach(p=>s+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.5" fill="${se.color}"/>`);const L=se.pts[se.pts.length-1];if(se.end)s+=`<text x="${Math.min(X(L.x),W-mr-4)}" y="${Y(L.y)-10}" text-anchor="end" style="fill:var(--ink);font-weight:700">${esc(se.end)}</text>`});
-  el.innerHTML=`<svg>${s}</svg>`};
- const ro=new ResizeObserver(draw);ro.observe(el);charts.push(ro);draw();
-}
-
-/* ---------- views ---------- */
-const TABS=[['resumo','Resumo'],['erros','Padrões de erro'],['fases','Fases do jogo'],['mates','Mates'],['plano','Plano de treino'],['progresso','Progresso'],['partidas','Partidas']];
-function tabs(){$('#tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" type="button" data-t="${k}" aria-selected="${S.tab===k}">${n}</button>`).join('')}
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tab=b.dataset.t;history.replaceState(null,'','#'+S.tab);render()});
-function emptyView(){return `<div class="empty"><h2>Nenhuma partida analisada ainda</h2><p>Digite seu usuário no quadro acima, escolha o período e clique em <b>Buscar e analisar</b>. O site baixa as partidas e o Stockfish analisa as mais recentes; na profundidade normal, cada partida leva cerca de 20 a 40 segundos.</p><p>Depois disso, basta abrir o site: ele busca as partidas novas e analisa sozinho. As partidas analisadas ficam salvas.</p>${pending.length?`<p><b>${pending.length} partidas importadas aguardando análise.</b></p>`:''}</div>`}
-function kpi(v,l,extra=''){return `<div class="kpi"><b>${v}</b><span>${l}</span>${extra?`<div>${extra}</div>`:''}</div>`}
-function vResumo(gs){
- const mc=mainClass(gs),gc=gs.filter(g=>g.cls===mc&&g.elo);const cur=gc.length?gc[gc.length-1].elo:null;
- const ago=gc.find(g=>g.ts>=Date.now()-30*864e5);const ch=cur&&ago?cur-ago.elo:null;
- const bl=gs.reduce((s,g)=>s+g.phase.o.b+g.phase.m.b+g.phase.e.b,0)/gs.length;
- const mp=gs.reduce((s,g)=>s+(g.tags.mate_perdido||0)+(g.tags.mate_lento||0),0);
- const w=weaknesses(gs).slice(0,3);
- const ph=['o','m','e'].map(p=>({p,...phaseStats(gs,p)})).filter(x=>x.n);
- const worst=ph.slice().sort((a,b)=>a.acc-b.acc)[0];
- return `<h2>${worst?`Onde você mais perde pontos: ${PH[worst.p].toLowerCase()}${w[0]?` e ${TAGS[w[0].t].n.toLowerCase()}`:''}`:'Resumo'}</h2>
- <div class="kpis">${kpi(gs.length,`partidas analisadas${pending.length?` · ${pending.length} pendentes`:''}`)}${kpi(cur?fmt(cur):'–',`rating atual · ${CLN[mc]||''}`,ch!=null?`<em class="${ch>=0?'up':'down'}">${ch>=0?'+':''}${ch} em 30 dias</em>`:'')}${kpi(fmt(gs.reduce((s,g)=>s+(g.acc||0),0)/gs.length,1)+'%','precisão média dos seus lances')}${kpi(fmt(bl,2),'erros graves por partida')}${kpi(mp,'mates perdidos ou mais lentos')}</div>
- <div class="g2"><div class="card"><h3>Rating · ${CLN[mc]||''}</h3><div class="fig" id="ch1"></div></div>
- <div><h3>O que mais custa pontos</h3>${w.length?w.map(x=>`<p><b>${esc(TAGS[x.t].n)}</b>: ${fmt(x.r,2)} por partida (${x.c} no total). <span class="mut">${esc(TAGS[x.t].d)}</span></p>`).join(''):'<p class="mut">Nenhum padrão de erro frequente.</p>'}
- <h3 style="margin-top:16px">Precisão por fase</h3>${ph.map(x=>`<div class="hb"><span>${PH[x.p]}</span><div class="t"><i style="width:${x.acc}%;background:${x===worst?'var(--red)':'var(--ink)'}"></i></div><span class="v">${fmt(x.acc,1)}%</span></div>`).join('')}
- <p style="margin-top:12px"><button type="button" data-go="plano">Ver plano de treino</button></p></div></div>`;
-}
-function afterResumo(gs){const mc=mainClass(gs);const gc=gs.filter(g=>g.cls===mc&&g.elo);const red=getComputedStyle(document.body).getPropertyValue('--red').trim();const el=$('#ch1');if(!el)return;
- const pts=gc.map((g,k)=>({x:k,y:g.elo}));const step=Math.max(1,Math.floor(gc.length/6));
- lineChart(el,[{pts,color:red,end:gc.length?String(gc[gc.length-1].elo):''}],{xticks:gc.map((g,k)=>({x:k,l:g.date.slice(8,10)+'/'+g.date.slice(5,7)})).filter((t,k)=>k%step===0)})}
-function vErros(gs){
- const w=weaknesses(gs);const mx=Math.max(...w.map(x=>x.r),.01);
- const all=gs.flatMap(g=>g.errs.map(o=>({o,g}))).filter(x=>S.tagSel==='all'?x.o.cls==='b'||x.o.tags.length:x.o.tags.includes(S.tagSel)).sort((a,b)=>b.o.drop-a.o.drop).slice(0,12);
- return `<h2>Padrões de erro</h2><p class="mut">Ocorrências por partida, nas ${gs.length} partidas analisadas. Erro = queda de 20 pontos ou mais na chance de vencer; erro grave = 30 ou mais.</p>
- <div class="g2"><div>${w.map(x=>`<div class="hb"><span>${esc(TAGS[x.t].n)}</span><div class="t"><i style="width:${x.r/mx*100}%"></i></div><span class="v">${fmt(x.r,2)}</span></div>`).join('')||'<p>Nenhum padrão encontrado.</p>'}</div>
- <div class="card small">${w.slice(0,3).map(x=>`<h3>${esc(TAGS[x.t].n)}</h3><p>${esc(TAGS[x.t].d)}</p>`).join('')}</div></div>
- <h3 style="margin-top:28px">Momentos críticos</h3><p class="small mut">Seta vermelha: o seu lance. Seta azul: o melhor lance do motor.</p>
- <div class="chips">${[['all','Erros graves']].concat(w.map(x=>[x.t,TAGS[x.t].n])).map(([k,n])=>`<button type="button" class="chip" data-tag="${k}" aria-pressed="${S.tagSel===k}">${esc(n)}</button>`).join('')}</div>
- <div class="moments">${all.map(x=>momentHTML(x.o,x.g)).join('')||'<p class="mut">Nenhum momento nesta categoria.</p>'}</div>`;
-}
-function vFases(gs){
- const ph=['o','m','e'].map(p=>({p,...phaseStats(gs,p)}));
- const tg=p=>{const c={};gs.forEach(g=>g.errs.filter(o=>o.ph===p).forEach(o=>o.tags.forEach(t=>c[t]=(c[t]||0)+1)));return Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,3).map(t=>`<span class="tag">${esc(TAGS[t].n)} · ${c[t]}</span>`).join('')||'<span class="mut small">sem padrão marcante</span>'};
- const ADV={o:'Repertório curto e princípios: desenvolvimento, centro e roque. Revise as aberturas da tabela abaixo com pior resultado.',m:'Táticas diárias e verificação de xeques, capturas e ameaças. É aqui que a maioria das partidas se decide até 1600.',e:'Finais básicos: rei e peão (oposição, quadrado), torre (Lucena e Philidor). Com vantagem, simplifique.'};
- const op={};gs.forEach(g=>{const k=g.opening+'|'+g.me;(op[k]=op[k]||[]).push(g)});
- const rows=Object.entries(op).map(([k,a])=>({n:k.split('|')[0],c:k.split('|')[1],a,acc:phaseStats(a,'o').acc,err:phaseStats(a,'o').err})).sort((x,y)=>y.a.length-x.a.length).slice(0,12);
- const worst=ph.filter(x=>x.n).sort((a,b)=>a.acc-b.acc)[0];
- return `<h2>${worst?`Sua fase mais fraca é ${PH[worst.p].toLowerCase()}`:'Fases do jogo'}</h2><p class="mut">Abertura: até o lance 12. Final: pouco material além de peões (sem damas e até 34 pontos, ou até 26). O resto é meio-jogo.</p>
- <div class="g3">${ph.map(x=>`<div class="card"${x===worst?' style="outline:2px solid var(--red)"':''}><h3>${PH[x.p]}</h3><div class="kpi" style="padding:0;background:none"><b>${x.n?fmt(x.acc,1)+'%':'–'}</b><span>precisão</span></div><p class="small">${fmt(x.err,2)} erros por partida, ${fmt(x.b,2)} graves · ${x.n} lances</p><div>${tg(x.p)}</div><p class="small" style="margin-top:8px">${ADV[x.p]}</p></div>`).join('')}</div>
- <h3 style="margin-top:28px">Aberturas</h3><div class="scroll"><table class="stack"><thead><tr><th>Abertura</th><th>Cor</th><th class="n">Partidas</th><th class="n">Pontos</th><th class="n">Precisão na abertura</th><th class="n">Erros na abertura</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td>${r.c==='w'?'Brancas':'Pretas'}</td><td class="n">${r.a.length}</td><td class="n">${fmt(score(r.a))}%</td><td class="n">${fmt(r.acc,1)}%</td><td class="n">${fmt(r.err,2)}</td></tr>`).join('')}</tbody></table></div>`;
-}
-function vMates(gs){
- const ch=gs.reduce((s,g)=>s+g.mateCh,0),ok=gs.reduce((s,g)=>s+g.mateOk,0);const ms=gs.flatMap(g=>g.mates.map(o=>({o,g})));
- const lost=ms.filter(x=>x.o.kind==='mate_perdido').length,slow=ms.filter(x=>x.o.kind==='mate_lento');
- const extra=slow.length?slow.reduce((s,x)=>s+(x.o.after-(x.o.n-1)),0)/slow.length:null;
- const byN=[1,2,3,4,5,6].map(n=>({n,t:gs.reduce((s,g)=>s,0),m:ms.filter(x=>x.o.n===n).length}));
- return `<h2>${ch?`Você finalizou do jeito mais rápido em ${fmt(ok/ch*100)}% das chances de mate`:'Mates'}</h2><p class="mut">Conta toda posição em que você tinha mate forçado em até 6 lances. “Mais lento”: você manteve o mate, mas por um caminho mais longo.</p>
- <div class="kpis">${kpi(ch,'lances com mate forçado disponível')}${kpi(ok,'no caminho mais curto')}${kpi(slow.length,'mates mais lentos',extra!=null?`<span class="small mut">${fmt(extra,1)} lance(s) a mais, em média</span>`:'')}${kpi(lost,'mates perdidos')}</div>
- <div class="hb" style="font-weight:600"><span>Tamanho do mate</span><span></span><span class="v">perdidos/lentos</span></div>${byN.map(x=>`<div class="hb"><span>Mate em ${x.n}</span><div class="t"><i style="width:${ms.length?x.m/ms.length*100:0}%"></i></div><span class="v">${x.m}</span></div>`).join('')}
- <h3 style="margin-top:28px">Os mates que escaparam</h3><div class="moments">${ms.sort((a,b)=>a.o.n-b.o.n).slice(0,12).map(x=>momentHTML(x.o,x.g)).join('')||'<p class="mut">Nenhum mate perdido nas partidas analisadas.</p>'}</div>`;
-}
-function steps(gs){
- const mc=mainClass(gs),gc=gs.filter(g=>g.cls===mc&&g.elo);const cur=gc.length?gc[gc.length-1].elo:1000;
- const band=BANDS.find(b=>cur<b.max);const recent=gs.slice(-20),prev=gs.slice(-40,-20);
- const out=[{k:'base-'+band.nome,t:`Base da faixa ${band.nome}`,why:`Seu rating atual em ${CLN[mc]||'partidas'} é ${fmt(cur)}. Estes são os fundamentos que mais rendem pontos nesta faixa.`,como:band.foco,m:null}];
- weaknesses(gs).slice(0,3).forEach(x=>{const a=rate(recent,x.t),b=prev.length?rate(prev,x.t):null;out.push({k:'tag-'+x.t,t:TAGS[x.t].n,why:`${TAGS[x.t].d} Acontece ${fmt(x.r,2)} vez(es) por partida.`,como:TAGS[x.t].como,m:{l:'por partida',a,b,goal:a*.5}})});
- const ph=['o','m','e'].map(p=>({p,...phaseStats(gs,p),r:phaseStats(recent,p).acc,pv:prev.length?phaseStats(prev,p).acc:null})).filter(x=>x.n>=10).sort((a,b)=>a.acc-b.acc)[0];
- if(ph){const C={o:['Escolha uma abertura com brancas e uma defesa com pretas e jogue só elas por um mês.','Depois de cada partida, compare seus 10 primeiros lances com uma referência de aberturas.','Revise na aba Fases as aberturas com pior precisão.'],m:['Antes de cada lance: o que mudou com o último lance do adversário?','Procure alvos: peças sem defesa, rei exposto, peões fracos.','Resolva 20 min de táticas por dia, sem pressa.'],e:['Estude um final por semana: oposição, quadrado, Lucena, Philidor, torre contra peão.','Jogue posições de final contra o motor até vencer.','Com vantagem, troque peças e leve o rei para o centro.']};
-  out.push({k:'fase-'+ph.p,t:`Melhorar o ${PH[ph.p].toLowerCase()}`,why:`É a fase com menor precisão: ${fmt(ph.acc,1)}%.`,como:C[ph.p],m:{l:'precisão',a:ph.r,b:ph.pv,goal:Math.min(100,(ph.r||ph.acc)+5),pct:true}})}
- return{out,band,cur,mc};
-}
-function metricHTML(m){if(!m)return '';const f=v=>m.pct?fmt(v,1)+'%':fmt(v,2);const better=m.b==null?null:m.pct?m.a>m.b:m.a<m.b;return `<span class="metric">Últimas 20 partidas: <b>${f(m.a)}</b> ${m.l}${m.b!=null?` · 20 anteriores: ${f(m.b)} <b class="${better?'up':'down'}">${better?'melhorou':'piorou'}</b>`:''} · meta: ${m.pct?'acima de':'abaixo de'} ${f(m.goal)}</span>`}
-function vPlano(gs){
- const {out,band,cur,mc}=steps(gs);
- return `<h2>Plano de treino para sair de ${fmt(cur)}${band.meta?` e chegar a ${fmt(band.meta)}`:''}</h2><p class="mut">Feito a partir das ${gs.length} partidas analisadas. Siga um passo por vez, de cima para baixo, e marque quando o hábito estiver firme. Os números se atualizam a cada nova análise.</p>
- ${out.map(s=>`<div class="step${S.plan[s.k]?' done':''}"><input type="checkbox" id="st-${esc(s.k)}" data-k="${esc(s.k)}"${S.plan[s.k]?' checked':''} aria-label="Concluído"><div><h3><label for="st-${esc(s.k)}">${esc(s.t)}</label></h3><p>${esc(s.why)}</p><ul>${s.como.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>${metricHTML(s.m)}</div></div>`).join('')}
- <div class="card" style="margin-top:24px"><h3>Quer um plano mais detalhado?</h3><p class="small">Copie o resumo dos seus números e cole numa conversa com o Claude para montar uma rotina semanal.</p><button type="button" id="copy">Copiar resumo</button> <span id="copied" class="small mut"></span></div>`;
-}
-function summaryText(gs){
- const {out,cur,mc}=steps(gs);const ph=['o','m','e'].map(p=>`${PH[p]}: ${fmt(phaseStats(gs,p).acc,1)}% de precisão, ${fmt(phaseStats(gs,p).err,2)} erros/partida`);
- return `Resumo das minhas partidas (${gs.length} analisadas, ${CLN[mc]} ${cur}).\nPontos: ${fmt(score(gs))}%.\n${ph.join('\n')}\nPadrões: ${weaknesses(gs).slice(0,5).map(x=>`${TAGS[x.t].n} ${fmt(x.r,2)}/partida`).join('; ')}.\nMates: ${gs.reduce((s,g)=>s+g.mateCh,0)} chances, ${gs.reduce((s,g)=>s+g.mateOk,0)} no caminho mais curto.\nPasso atual do plano: ${out.find(s=>!S.plan[s.k])?.t||'todos concluídos'}.\nMonte uma rotina semanal de treino para mim.`;
-}
-function vProgresso(gs){
- const ms=months(gs);
- return `<h2>Progresso mês a mês</h2><div class="card"><h3>Precisão por fase</h3><div class="legend"><span><i style="background:var(--blue)"></i>Abertura</span><span><i style="background:var(--ink)"></i>Meio-jogo</span><span><i style="background:var(--red)"></i>Final</span></div><div class="fig" id="ch2"></div></div>
- <div class="scroll" style="margin-top:20px"><table class="stack"><thead><tr><th>Mês</th><th class="n">Partidas</th><th class="n">Pontos</th><th class="n">Rating no fim</th><th class="n">Precisão</th><th class="n">Abertura</th><th class="n">Meio-jogo</th><th class="n">Final</th><th class="n">Graves/partida</th><th class="n">Mates perdidos</th></tr></thead><tbody>${ms.slice().reverse().map(({k,gs:a})=>{const mc=mainClass(a),last=a.filter(g=>g.cls===mc&&g.elo).pop();return `<tr><td>${k.slice(5)}/${k.slice(0,4)}</td><td class="n">${a.length}</td><td class="n">${fmt(score(a))}%</td><td class="n">${last?fmt(last.elo):'–'}</td><td class="n">${fmt(a.reduce((s,g)=>s+(g.acc||0),0)/a.length,1)}%</td>${['o','m','e'].map(p=>`<td class="n">${fmt(phaseStats(a,p).acc,1)}</td>`).join('')}<td class="n">${fmt(phaseStats(a,'o').b+phaseStats(a,'m').b+phaseStats(a,'e').b,2)}</td><td class="n">${a.reduce((s,g)=>s+(g.tags.mate_perdido||0),0)}</td></tr>`}).join('')}</tbody></table></div>`;
-}
-function afterProgresso(gs){const el=$('#ch2');if(!el)return;const ms=months(gs);const cs=getComputedStyle(document.body);const col={o:cs.getPropertyValue('--blue').trim(),m:cs.getPropertyValue('--ink').trim(),e:cs.getPropertyValue('--red').trim()};
- lineChart(el,['o','m','e'].map(p=>({color:col[p],dots:true,pts:ms.map((m,k)=>({x:k,y:phaseStats(m.gs,p).acc})).filter(q=>q.y!=null)})),{y1:100,xticks:ms.map((m,k)=>({x:k,l:m.k.slice(5)+'/'+m.k.slice(2,4)}))})}
-function vPartidas(gs){
- const R={win:'Vitória',draw:'Empate',loss:'Derrota'};
- return `<h2>Partidas analisadas</h2><p class="mut small">Toque numa partida para ver os momentos críticos.</p><div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Resultado</th><th>Adversário</th><th>Abertura</th><th>Ritmo</th><th class="n">Precisão</th><th class="n">Erros</th></tr></thead><tbody>${gs.slice().reverse().map(g=>{const e=g.phase.o.b+g.phase.m.b+g.phase.e.b+g.phase.o.m+g.phase.m.m+g.phase.e.m;return `<tr class="click" data-g="${esc(g.id)}" tabindex="0"><td>${esc(g.date.split('-').reverse().join('/'))}</td><td><b class="${g.res==='win'?'up':g.res==='loss'?'down':''}">${R[g.res]}</b> de ${g.me==='w'?'brancas':'pretas'}</td><td>${esc(g.opp)} (${fmt(g.oelo)})</td><td>${esc(g.opening)}</td><td>${CLN[g.cls]} ${esc(g.tc)}</td><td class="n">${fmt(g.acc,1)}%</td><td class="n">${e}</td></tr>${S.open===g.id?`<tr><td colspan="7"><div class="moments" style="padding:10px 0">${g.errs.map(o=>momentHTML(o,g)).join('')||'<p class="mut">Nenhum erro relevante nesta partida.</p>'}</div></td></tr>`:''}`}).join('')}</tbody></table></div>`;
-}
-function render(){
- charts.splice(0).forEach(r=>r.disconnect());tabs();
- const gs=list();const v=$('#view');
- if(!gs.length){v.innerHTML=emptyView();return}
- const V={resumo:vResumo,erros:vErros,fases:vFases,mates:vMates,plano:vPlano,progresso:vProgresso,partidas:vPartidas};
- v.innerHTML=(V[S.tab]||vResumo)(gs)+`<p class="note">Análise feita pelo Stockfish no seu navegador (profundidade ${esc([...new Set(gs.map(g=>g.depth))].join(', '))}). Fases, padrões e o plano são estimativas automáticas a partir dessas avaliações.</p>`;
- if(S.tab==='resumo')afterResumo(gs);if(S.tab==='progresso')afterProgresso(gs);
-}
-$('#view').addEventListener('click',e=>{
- const t=e.target.closest('[data-tag]');if(t){S.tagSel=t.dataset.tag;render();return}
- const go=e.target.closest('[data-go]');if(go){S.tab=go.dataset.go;render();window.scrollTo({top:$('nav.tabs').offsetTop})}
- const r=e.target.closest('tr[data-g]');if(r){S.open=S.open===r.dataset.g?null:r.dataset.g;render()}
- if(e.target.id==='copy'){navigator.clipboard.writeText(summaryText(list())).then(()=>$('#copied').textContent='Copiado.',()=>$('#copied').textContent='Não foi possível copiar.')}
-});
-$('#view').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-g]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();r.click()}});
-$('#view').addEventListener('change',e=>{const k=e.target.dataset.k;if(k){S.plan[k]=e.target.checked;saveMeta();render()}});
-const hs=location.hash.slice(1);if(TABS.some(t=>t[0]===hs))S.tab=hs;
-render();
-if(pending.length&&!Object.keys(S.games).length)setStatus(`${pending.length} partidas importadas aguardando análise.`);
-else if(Object.keys(S.games).length)setStatus(`${Object.keys(S.games).length} partidas analisadas${pending.length?`; ${pending.length} pendentes`:''}.`);
-
-if(S.user)setTimeout(()=>fetchGames(true),400);
-/* ---------- sync between devices ---------- */
-(async()=>{try{if(!window.claude?.use)return;const [db,us]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!us)return;UID=await us.id();if(!UID)return;DB=db;
- const snap=await Promise.race([db.collection('data/users/'+UID).get(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),10000))]);
- let n=0;snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(v.kind==='meta'){if(!S.user&&v.user){S.user=v.user;$('#user').value=v.user;updLinks()}S.plan={...(v.plan||{}),...S.plan};S.fetched={...(v.fetched||{}),...S.fetched}}else if(v.id&&!S.games[v.id]){S.games[v.id]=JSON.parse(JSON.stringify(v));n++}});
- const local=Object.values(S.games).filter(g=>!snap.docs.some(d=>d.data()?.id===g.id));for(const g of local)await saveDoc(keyOf(g.id),g);
- if(n){pending=pending.filter(g=>!S.games[g.id]);saveLocal();render();setStatus(`${Object.keys(S.games).length} partidas analisadas (sincronizado com a sua conta).`)}
-}catch(e){console.warn('sync',e)}})();
-}
-</script>
+<script src="app.js"></script>
 </body>
 </html>
