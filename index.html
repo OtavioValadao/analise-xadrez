@@ -23,7 +23,7 @@
 --line:light-dark(#e1e5eb,#252c35);--ink:light-dark(#121821,#e8edf3);--mut:light-dark(#5b6574,#8e99a8);--faint:light-dark(#616a7a,#7a8596);
 --acc:#3b5bf0;--acc2:light-dark(#e9eeff,#1d2540);--accink:light-dark(#2f53e6,#8ea6ff);
 --win:light-dark(#136a42,#3ccf8e);--loss:light-dark(#b8301f,#ff6b5c);--draw:light-dark(#5d6878,#9aa5b4);--warn:light-dark(#7a5200,#f2b84b);--inac:light-dark(#b9a100,#e7d24a);
---bl:#e6ebf0;--bd:#8197ad;--hl:rgba(255,210,80,.5);--mv:170ms;
+--bl:#e6ebf0;--bd:#8197ad;--hl:rgba(255,214,90,.34);--mv:170ms;
 --r:14px;--sh:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
 --side:240px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -352,12 +352,16 @@ details.sheet .moves{margin:0;border-top:1px solid var(--line);max-height:min(55
 .cb[role=application]{touch-action:none;cursor:pointer}
 .cb[role=img]{touch-action:pan-y}
 .cb:focus-visible{box-shadow:0 0 0 3px var(--acc)}
+/* toque: sem o brilho azul do navegador nem contorno de foco no tabuleiro */
+.cb,.cb *,.navbar button,.icon-btn,.btn,.seg button,.bnav a{-webkit-tap-highlight-color:transparent}
+.cb:focus:not(:focus-visible){outline:none;box-shadow:none}
+.seg{scrollbar-width:none}.seg::-webkit-scrollbar{display:none}
 .cb>svg,.cb-pcs{position:absolute;inset:0;width:100%;height:100%}
 .cb-hl,.cb-ov,.cb-pcs{pointer-events:none}
 .cb-sq .l{fill:var(--bl)}.cb-sq .d{fill:var(--bd)}
 .cb-sq .co{font:600 .2px Inter,system-ui,sans-serif}.cb-sq .co.cl{fill:var(--bl)}.cb-sq .co.cd{fill:var(--bd)}
 .cb.sm .co{display:none}
-.cb-hl .lm{fill:var(--hl)}.cb-hl .ck{fill:rgba(224,72,58,.55)}.cb-hl .se{fill:rgba(76,111,255,.35)}
+.cb-hl .lm{fill:var(--hl)}.cb-hl .ck{fill:rgba(224,72,58,.55)}.cb-hl .se{fill:rgba(76,111,255,.28)}
 .cb-hl .mk{fill:none;stroke:#3d63f5;stroke-width:.08}.cb-hl .cu{fill:none;stroke:var(--acc);stroke-width:.07;stroke-dasharray:.14 .08}.cb-hl .ov{fill:none;stroke:rgba(255,255,255,.9);stroke-width:.07}
 .cb-ov .dd{fill:rgba(20,30,50,.28)}.cb-ov .dc{fill:none;stroke:rgba(20,30,50,.28);stroke-width:4}
 .cb-ov .ar{stroke-width:6;stroke-linecap:round;opacity:.62}.cb-ov .ar.r{stroke:#e0483a}.cb-ov .ar.g{stroke:#1f9d63}.cb-ov .ar.b{stroke:#3d63f5}

@@ -292,7 +292,7 @@ function drawTrainer(){
  else if(TR.stage==='done'){const C=TR.cv;const L=C.lines[C.mode];const x=L[Math.min(C.i,L.length-1)];const r=TR.res;
   const bd=C.i===1&&x.u?[[x.u.slice(2,4),C.mode==='best'?'ok':r.ok?'ok':'no']]:[];
   B.set({fen:x.fen,interactive:false,pick:false,arrows:C.i===0?[[o.bu,C.mode==='best'?'g':'b']]:[],marks:[],badges:bd,last:x.u?[x.u.slice(0,2),x.u.slice(2,4)]:[]})}
- else if(!TR.showing&&!TR.checking){const mk=[];if(TR.hints>=2)mk.push(o.bu.slice(0,2));B.set({fen:o.fen,interactive:true,pick:false,color:me,arrows:TR.wrongU?[[TR.wrongU,'r']]:[],marks:mk,badges:TR.wrongU?[[TR.wrongU.slice(2,4),'no']]:[],last:[]})}
+ else if(!TR.showing&&!TR.checking){const mk=[];if(TR.hints>=2)mk.push(o.bu.slice(0,2));B.set({fen:o.fen,interactive:true,pick:false,color:me,arrows:[],marks:mk,badges:[],last:[]})}
  else B.set({interactive:false,badges:TR.showing&&TR.lastTry?[[TR.lastTry.slice(2,4),TR.checking?'q':'no']]:[]});
  const st=$('#tbs');if(TR.flash){const f=TR.flash;TR.flash=null;st.classList.remove('flash-ok','flash-no');void st.offsetWidth;st.classList.add('flash-'+f);if(navigator.vibrate&&matchMedia('(pointer:coarse)').matches)try{navigator.vibrate(f==='ok'?20:[30,40,30])}catch(e){}}
  const goal=$('#tgoal'),q=$('#tq'),ctl=$('#tctl'),form=$('#tmv');form.hidden=!(TR.stage==='move'&&TR.typing&&!TR.checking);

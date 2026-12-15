@@ -139,7 +139,7 @@ class Board{
   const st=this.st,R=(sq,cls)=>{if(!sq)return '';const [x,y]=sqXY(sq,this.flip);return `<rect x="${x}" y="${y}" width="1" height="1" class="${cls}"/>`};
   let h='';(st.last||[]).forEach(sq=>h+=R(sq,'lm'));(st.hl||[]).forEach(sq=>h+=R(sq,'lm'));
   if(this.fen){const ch=new Chess(this.fen);if(ch.in_check()){for(const [sq,c] of this.pcs)if(c.k===ch.turn()+'k')h+=R(sq,'ck')}}
-  (st.marks||[]).forEach(sq=>h+=R(sq,'mk'));if(this.sel)h+=R(this.sel,'se');if(this.cursor&&this.root===document.activeElement)h+=R(this.cursor,'cu');if(this.drag&&this.drag.over)h+=R(this.drag.over,'ov');
+  (st.marks||[]).forEach(sq=>h+=R(sq,'mk'));if(this.sel)h+=R(this.sel,'se');/* o cursor tracejado é só para quem usa o teclado: toque e mouse não deixam marca */if(this.cursor&&this.kbd&&this.root===document.activeElement)h+=R(this.cursor,'cu');if(this.drag&&this.drag.over)h+=R(this.drag.over,'ov');
   this.hlL.innerHTML=h;
   let o='';const P=sq=>{const [x,y]=sqXY(sq,this.flip);return[x*40+20,y*40+20]};
   this.dests.forEach(d=>{const [x,y]=P(d.to);o+=d.cap?`<circle cx="${x}" cy="${y}" r="17" class="dc"/>`:`<circle cx="${x}" cy="${y}" r="6" class="dd"/>`});
@@ -179,7 +179,7 @@ class Board{
    if(e.button>0)return;const pb=e.target.closest('[data-promo]');if(pb){e.preventDefault();this.endPromo(pb.dataset.promo);return}
    if(e.target.closest('[data-promo-x]')){e.preventDefault();this.endPromo(null);return}
    if(this.promo){this.endPromo(null);return}
-   const sq=this.sqAt(e.clientX,e.clientY);if(!sq)return;this.cursor=sq;
+   const sq=this.sqAt(e.clientX,e.clientY);if(!sq)return;this.cursor=sq;if(this.kbd){this.kbd=false;this.decor()}
    if(this.st.pick){e.preventDefault();this.o.onPick&&this.o.onPick(sq);return}
    if(this.sel&&sq!==this.sel&&this.tryTo(sq,false)){e.preventDefault();return}
    if(this.movable(sq)){e.preventDefault();const was=this.sel===sq;this.select(sq);const c=this.pcs.get(sq);
@@ -201,13 +201,13 @@ class Board{
   R.addEventListener('keydown',e=>{
    if(this.promo){if(/^[qrbn]$/i.test(e.key)){e.preventDefault();this.endPromo(e.key.toLowerCase())}else if(e.key==='Escape'){e.preventDefault();this.endPromo(null)}return}
    if(!this.o.interactive||!this.st.interactive)return;
-   const k=e.key;const c=this.cursor||(this.fen&&this.fen.split(' ')[1]==='b'?'e7':'e2');
+   const k=e.key;if(/^Arrow|^Enter$|^ $|^Tab$/.test(k)&&!this.kbd){this.kbd=true;this.decor()}const c=this.cursor||(this.fen&&this.fen.split(' ')[1]==='b'?'e7':'e2');
    const dv={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[k];
    if(dv){e.preventDefault();e.stopPropagation();const s=this.flip?-1:1;const f=Math.min(7,Math.max(0,FILES.indexOf(c[0])+dv[0]*s)),r=Math.min(8,Math.max(1,+c[1]+dv[1]*s));this.cursor=FILES[f]+r;const p=parseBoard(this.fen).get(this.cursor);this.say(`${this.cursor}${p?': '+PNAME[p[1]]+(p[0]==='w'?' branco':' preto'):': vazia'}`);this.decor();return}
    if(k==='Enter'||k===' '){e.preventDefault();e.stopPropagation();const sq=c;this.cursor=sq;if(this.st.pick){this.o.onPick&&this.o.onPick(sq);return}if(this.sel&&sq!==this.sel&&this.tryTo(sq,false))return;if(this.movable(sq)){this.select(this.sel===sq?null:sq);this.say(this.sel?`${PNAME[parseBoard(this.fen).get(sq)[1]]} em ${sq} selecionado. ${this.dests.length} lance${this.dests.length===1?'':'s'} possíve${this.dests.length===1?'l':'is'}.`:'Seleção cancelada')}else this.select(null);return}
    if(k==='Escape'&&this.sel){this.select(null)}
   });
-  R.addEventListener('focus',()=>{if(!this.cursor)this.cursor=this.fen&&this.fen.split(' ')[1]==='b'?'e7':'e2';this.decor()});R.addEventListener('blur',()=>this.decor());
+  R.addEventListener('focus',()=>{try{this.kbd=R.matches(':focus-visible')}catch(_){}if(!this.cursor)this.cursor=this.fen&&this.fen.split(' ')[1]==='b'?'e7':'e2';this.decor()});R.addEventListener('blur',()=>this.decor());
  }
 }
 LAL.Board=Board;LAL.PNAME=PNAME;
