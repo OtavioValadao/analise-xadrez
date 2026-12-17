@@ -2,9 +2,9 @@
    - Arquivos do app: rede primeiro (sempre a versão mais nova quando há internet), cópia local sem internet.
    - Motor (Stockfish): baixado uma vez e guardado; não muda entre versões do app.
    - API pública de partidas: nunca interceptada nem guardada aqui (o app guarda os dados no IndexedDB). */
-const VERSION='v3.3.0';
+const VERSION='v3.4.0';
 const SHELL='lal-shell-'+VERSION,ENGINE='lal-engine-1',FONTS='lal-fonts-1';
-const FILES=['./','index.html','chess.js','js/core.js','js/coach.js','js/ui.js','js/train.js','js/dev.js','js/plan.js','js/learn.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+const FILES=['./','index.html','chess.js','js/core.js','js/coach.js','js/ui.js','js/train.js','js/dev.js','js/plan.js','js/learn.js','js/openings.js','data/openings.json','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 const ENGINE_FILES=/stockfish[^/]*\.(js|wasm)$/;
 
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});

@@ -302,9 +302,16 @@ function conceptView(id){
    <li><b>Entender</b>${LAL.bubble?LAL.bubble({mood:'explica',text:c.txt}):`<p>${esc(c.txt)}</p>`}<p class="sm mut" style="margin:6px 0 0">${esc(c.gain)}</p>${ev.games?`<p class="sm" style="margin:6px 0 0">Nas suas partidas: erro com este tema em ${ev.games} das últimas ${ev.of} analisadas.</p>`:''}</li>
    <li><b>Praticar</b><p class="sm mut" style="margin:2px 0 8px">${mat.n?esc(c.lessons?`${mat.n} lições de final contra o motor.`:`${mat.n} posições disponíveis: ${[mat.own&&`${mat.own} com erro seu`,mat.chance&&`${mat.chance} em que o adversário errou`,mat.ideia&&`${mat.ideia} de princípios de abertura`].filter(Boolean).join(', ')}.`):'Ainda não há posições para este tema nas suas partidas analisadas.'}</p>${mat.n?`<button class="btn pri" data-learn-go="${c.id}">${ico('target')}${M.n?'Continuar':'Começar'}</button>`:''}</li>
    <li><b>Aplicar</b><p class="sm mut" style="margin:2px 0 0">${c.lessons?'Repita as lições em outro dia, sem olhar o “Como fazer”.':'Cada sessão termina com posições novas, de outras partidas, que você ainda não viu. Elas voltam em revisão espaçada.'}</p></li>
-  </ol>
+  </ol>${c.id==='abe_repert'?repLinks():''}
   <div class="card" style="margin-top:12px"><h3 style="margin-bottom:6px">Seu progresso</h3><p class="sm" style="margin:0">${esc(prog)}.</p><p class="sm faint" style="margin:6px 0 0">${esc(domTxt)}</p>${pre.length?`<p class="sm" style="margin:8px 0 0">Antes: ${pre.map(p=>`<button class="lnk sm" data-learn-open="${p.id}">${esc(p.n)}</button> ${chip(mastery(p).st)}`).join(' ')}</p>`:''}
   <p class="sm faint" style="margin:8px 0 0">O texto do tema é uma explicação didática do Lance a Lance. As posições vêm das suas partidas; o melhor lance é o indicado pelo Stockfish.</p></div></div>`;
+}
+/* etapa 2: liga o conceito de repertório às variantes mais jogadas (js/openings.js) */
+function repLinks(){
+ if(!LAL.openingsReady){return ''}
+ if(!LAL.openingsReady()){LAL.openingsLoad().then(()=>{if(S.route.v==='plano'&&S.ui.concept==='abe_repert')LAL.render()}).catch(()=>{});return `<p class="sm mut" style="margin:10px 0 0">Carregando a base de aberturas…</p>`}
+ const T=['w','b'].map(c=>[c,LAL.topLine(c)]).filter(x=>x[1]);if(!T.length)return '';
+ return `<div class="card" style="margin-top:12px"><h3 style="margin-bottom:6px">Estudar a linha</h3><p class="sm mut" style="margin:0 0 8px">As variantes que você mais jogou, reconhecidas pela posição. Veja a linha da base, onde suas partidas saíram dela e treine jogando o seu lado.</p><ul class="op-list">${T.map(([c,r])=>`<li><button class="lrow" data-op="${esc(r.line.k)}" data-opc="${c}"><span><b>${esc(r.name)}</b><span class="sm faint"> · com ${c==='w'?'brancas':'pretas'} · ${r.n} ${r.n>1?'partidas':'partida'}</span></span>${ico('next','',16)}</button></li>`).join('')}</ul></div>`;
 }
 function trilha(){
  if(S.ui.concept&&CBY.has(S.ui.concept))return conceptView(S.ui.concept);

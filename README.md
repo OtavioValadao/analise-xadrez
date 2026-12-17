@@ -5,6 +5,17 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## Novidades da V3.4: aberturas e variantes (núcleo de aprendizado, etapa 2)
+- **Repertório por variante** (Análise › Repertório): a variante é reconhecida pela posição alcançada, inclusive
+  por transposição, usando a base de aberturas do Lichess (domínio público, CC0). Por cor: partidas, pontos,
+  adversários, avaliação ao sair da abertura e onde você saiu da linha. Amostra pequena é sinalizada.
+- **Estudo da variante**: a linha no tabuleiro, continuações conhecidas, onde suas partidas saíram da linha (com
+  o lance da base e o do motor) e posições das suas partidas nesta abertura para resolver.
+- **Treino da linha**: você joga o seu lado, o adversário responde sozinho. Erro volta ao ponto de decisão; depois
+  de dois erros, a seta mostra o lance. “Experimentar” testa uma alternativa com o motor e volta ao mesmo ponto.
+  Profundidade pelo seu nível de abertura; linha dominada com duas execuções sem erro em dias diferentes.
+- Planos típicos por variante ainda não existem: a base tem nomes e lances, e o app não inventa teoria.
+
 ## Novidades da V3.3: núcleo de aprendizado (etapa 1)
 - **Trilha** (Evolução › Trilha e cartão no Painel): uma prioridade de estudo por vez, com por quê (só com dados
   das suas partidas, ou “fundamento ainda não estudado”), o que muda nas partidas e como praticar; até duas
@@ -124,6 +135,9 @@ Os dados ficam salvos no navegador (IndexedDB), separados por usuário; nada é 
   a precisão “estimada” é calculada pelo Stockfish neste aparelho.
 - **GitHub Pages**: hospedagem dos arquivos estáticos.
 - **Google Fonts** (Inter): opcional; sem acesso, o navegador usa a fonte do sistema.
+- **Base de aberturas** (`data/openings.json`): gerada de [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
+  (CC0) por `tools/build-openings.js`; é um arquivo do próprio app, sem consulta externa em uso. Se não carregar, o
+  repertório aparece resumido por família, como antes, com opção de tentar de novo.
 - A revalidação HTTP usa `cache: 'no-cache'` (o navegador envia `If-None-Match`/`If-Modified-Since`
   quando a API fornece `ETag`/`Last-Modified`). Cabeçalhos condicionais próprios não são enviados,
   porque obrigariam uma consulta CORS prévia que a API pode não aceitar.
@@ -152,6 +166,8 @@ Os dados ficam salvos no navegador (IndexedDB), separados por usuário; nada é 
 - `js/train.js`: treinador interativo, sessão diária, domínio por tema, review guiado e academia de finais
 - `js/plan.js`: plano personalizado a partir do diagnóstico e painel de progresso
 - `js/learn.js`: núcleo de aprendizado: currículo, nível por fase, domínio por conceito e recomendação
+- `js/openings.js`: aberturas e variantes: reconhecimento pela posição, repertório, estudo e treino da linha
+- `data/openings.json`, `tools/build-openings.js`: base de aberturas (lichess-org/chess-openings, CC0) e o conversor
 - `js/dev.js`: análise, evolução, diagnóstico, diário, configurações, PWA e início
 - `sw.js`, `manifest.webmanifest`, `icons/`: instalação e uso sem internet
 - `tests/`: testes reproduzíveis (veja `tests/README.md`)

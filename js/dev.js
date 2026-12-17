@@ -9,7 +9,7 @@ const seg=(k,cur,L)=>`<div class="seg" role="tablist">${L.map(([v,n])=>`<button 
 VIEWS.analise=function(){
  const A=analysed();const sub=S.ui.sub;
  const head=`<div class="pg-h"><div><h1>Análise</h1><p>${A.length} partidas analisadas pelo ${esc(ENGINE_NAME)} (profundidade ${S.cfg.depth}).</p></div>${seg('sub',sub,[['padroes','Padrões'],['fases','Fases'],['mates','Mates'],['aberturas','Repertório']])}</div>`;
- if(sub==='aberturas')return head+repertorio(A);
+ if(sub==='aberturas'){const v=LAL.repertoireView&&LAL.repertoireView();return head+(v||((LAL.openingsFailed&&LAL.openingsFailed()?`<div class="card" style="padding:12px 16px;margin-bottom:12px"><p class="sm" style="margin:0">A base de nomes das variantes não carregou, então o repertório aparece resumido por família. <button class="lnk sm" data-op-retry>Tentar de novo</button></p></div>`:'')+repertorio(A)))}
  if(!A.length)return head+`<div class="card empty"><h3>A análise está começando</h3><p>Os resultados aparecem aqui assim que as primeiras partidas forem analisadas.</p></div>`;
  return head+({padroes:aPadroes,fases:aFases,mates:aMates}[sub]||aPadroes)(A);
 };
@@ -29,7 +29,7 @@ function aFases(A){
  return `<div class="grid g3" style="margin-bottom:16px">${ph.map(x=>`<div class="card kpi" style="${x===worst?'border-color:var(--loss)':''}"><div class="l">${PH[x.p]}${x===worst?'<span class="tag">mais fraca</span>':''}</div><div class="v num">${x.n>=MIN.phase?fmt(x.acc,1)+'%':'–'}</div><div class="sm mut">${x.n} lances · ${fmt(x.err,2)} erros por partida</div>${x.n<MIN.phase?`<div class="insuf" style="margin-top:8px">Menos de ${MIN.phase} lances nesta fase.</div>`:''}<div style="margin:10px 0">${tg(x.p)}</div><p class="sm" style="margin:0">${ADV[x.p]}</p></div>`).join('')}</div>
  <div class="card"><div class="card-h"><h3>Precisão estimada por fase, mês a mês</h3><div class="legend"><span><i style="background:#4c6fff"></i>Abertura</span><span><i style="background:#1f9d63"></i>Meio-jogo</span><span><i style="background:#e0483a"></i>Final</span></div></div><div class="fig" id="chF"></div></div>`;
 }
-AFTER.analise=()=>{const el=$('#chF');if(!el)return;const ms=monthsOf(analysed());if(ms.length<1)return;const col={o:'#4c6fff',m:'#1f9d63',e:'#e0483a'};
+AFTER.analise=()=>{if(S.ui.sub==='aberturas'&&S.ui.opSel&&LAL.openingSetup)LAL.openingSetup();const el=$('#chF');if(!el)return;const ms=monthsOf(analysed());if(ms.length<1)return;const col={o:'#4c6fff',m:'#1f9d63',e:'#e0483a'};
  lineChart(el,['o','m','e'].map(p=>({color:col[p],dots:true,pts:ms.map((m,k)=>{const s=phaseStats(m.A,p);return{x:k,y:s.n>=15?s.acc:null}}).filter(q=>q.y!=null)})),{y1:100,xt:ms.map((m,k)=>({x:k,l:m.k.slice(5)+'/'+m.k.slice(2,4)})),aria:'Precisão por fase por mês'})};
 function aMates(A){
  const ch=A.reduce((s,x)=>s+x.a.sum.mateCh,0),ok=A.reduce((s,x)=>s+x.a.sum.mateOk,0);
@@ -312,7 +312,7 @@ async function importPGN(txt){const blocks=txt.replace(/\r/g,'').split(/\n\s*\n(
 /* ================= usuário ================= */
 function loadUser(K){
  const u=S.user;const g=k=>K[k+':'+u];
- S.profile=g('profile')||null;S.profAt=g('profAt')||0;S.stats=g('stats')||null;S.months=g('months')||{};S.train=g('train')||{};S.tlog=g('tlog')||[];S.tlog.forEach(e=>{if(!e.k&&e.q!=null)e.k=e.q>=5?'first':e.q>=3?'later':e.q===2?'fail':'shown'});/* histórico da v3.0 não distinguia dica de segunda tentativa */S.log=g('log')||{};S.acad=g('acad')||{};S.sess=g('sess')||null;S.lossrev=g('lossrev')||{};S.cycle=g('cycle')||null;S.learn=g('learn')||null;S.lastSync=g('lastSync')||0;
+ S.profile=g('profile')||null;S.profAt=g('profAt')||0;S.stats=g('stats')||null;S.months=g('months')||{};S.train=g('train')||{};S.tlog=g('tlog')||[];S.tlog.forEach(e=>{if(!e.k&&e.q!=null)e.k=e.q>=5?'first':e.q>=3?'later':e.q===2?'fail':'shown'});/* histórico da v3.0 não distinguia dica de segunda tentativa */S.log=g('log')||{};S.acad=g('acad')||{};S.sess=g('sess')||null;S.lossrev=g('lossrev')||{};S.cycle=g('cycle')||null;S.learn=g('learn')||null;S.rep=g('rep')||{};S.lastSync=g('lastSync')||0;
 }
 /* troca de usuário: encerra a sessão anterior (sincronização, análise e treino) antes de carregar o novo perfil */
 LAL.setUser=async function(u){
