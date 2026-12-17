@@ -225,6 +225,32 @@ function explain(o){
 }
 LAL.explain=explain;
 
+/* ================= precisão da partida =================
+   Por lance: queda da chance de vencer de quem jogou (fórmula pública do Lichess). Na partida e em cada fase: média
+   de (a) média ponderada pela volatilidade da posição, em janelas de lances, e (b) média harmônica, como o método
+   público do Lichess. Regra do Lance a Lance: lances com a partida já decidida (chance de vencer de quem joga até 5%
+   ou a partir de 95%, antes e depois do lance) ficam fora da média, porque valem quase sempre 100% e escondiam os
+   erros nas derrotas; se todos os lances de uma fase estiverem nessa situação, a fase usa todos. Não é o mesmo
+   número da precisão "oficial" do site de partidas, cujo método não é público.
+   W: chance de vencer das brancas em cada posição (0..n); plies: lances com a cor (c) e a fase (ph). */
+const ACC_M=2,ACC_Z=5;
+const moveAcc=d=>clamp(103.1668*Math.exp(-0.04354*Math.max(0,d))-3.1669,0,100);
+function accFrom(W,plies,me){
+ const n=W.length,ws=clamp(Math.floor(n/10),2,8);
+ const sd=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length)};
+ const wt=[];for(let k=0;k<n;k++){const st=Math.min(Math.max(0,k-ws+1),Math.max(0,n-ws));wt.push(clamp(sd(W.slice(st,st+ws)),.5,12))}
+ const comb=L=>{if(!L.length)return null;let sw=0,sa=0,inv=0;L.forEach(x=>{sw+=x.w;sa+=x.a*x.w;inv+=1/Math.max(x.a,1)});return ((sa/sw)+(L.length/inv))/2};
+ const all=[],ph={o:[],m:[],e:[]};let out=0;
+ plies.forEach((p,k)=>{if(p.c!==me||W[k+1]==null)return;const b=me==='w'?W[k]:100-W[k],a=me==='w'?W[k+1]:100-W[k+1];
+  const dz=(b<=ACC_Z&&a<=ACC_Z)||(b>=100-ACC_Z&&a>=100-ACC_Z);if(dz)out++;const x={a:moveAcc(b-a),w:wt[k],dz};all.push(x);ph[p.ph].push(x)});
+ const pick=L=>{const c=L.filter(x=>!x.dz);return comb(c.length?c:L)};
+ return {acc:pick(all),ph:{o:pick(ph.o),m:pick(ph.m),e:pick(ph.e)},decided:out,total:all.length};
+}
+/* recalcula a precisão de uma análise salva a partir das avaliações guardadas (sem motor) */
+function reAcc(a,g){if(!a||!a.sum||!a.ev||a.sum.am===ACC_M)return false;const P=parseGame(g.pgn);if(!P||a.ev.length<P.plies.length+1)return false;
+ const R=accFrom(a.ev.map(v=>wpW(v)),P.plies,g.me);a.sum.acc=R.acc;a.sum.accOut=R.decided;for(const k of ['o','m','e']){const Q=a.sum.phase[k];if(Q&&Q.n)Q.acc=R.ph[k]!=null?R.ph[k]*Q.n:Q.acc}a.sum.am=ACC_M;return true}
+
+Object.assign(LAL,{accFrom,reAcc,ACC_M,ACC_Z});
 /* ================= resumo de uma partida analisada ================= */
 function summarize(P,E,g){
  const me=g.me;
@@ -261,7 +287,8 @@ function summarize(P,E,g){
   if(keep)S2.errs.push(o);
  });
  if(lastOpen>=0&&E[lastOpen+1]){const e=U(E[lastOpen+1]);S2.evalOpen=clamp(cpOf(e),-1500,1500)}
- S2.moves=userN;S2.maxWp=Math.round(S2.maxWp);S2.minWp=Math.round(S2.minWp);S2.acc=accN?accSum/accN:null;
+ S2.moves=userN;S2.maxWp=Math.round(S2.maxWp);S2.minWp=Math.round(S2.minWp);
+ {const R=accFrom(E.map(e=>wp(cpOf(e))),P.plies,me);S2.acc=accN?R.acc:null;S2.accOut=R.decided;for(const k of ['o','m','e']){const Q=S2.phase[k];if(Q.n&&R.ph[k]!=null)Q.acc=R.ph[k]*Q.n}S2.am=ACC_M}
  if(S2.maxWp>=90&&g.res!=='win')S2.tags.vitoria_escapou=1;
  if(P.plies.length>=30){const castled=P.plies.slice(0,30).some(p=>p.c===me&&/[kq]/.test(p.flags));if(!castled&&material(new Chess(P.plies[29].fen)).q===2)S2.tags.sem_roque=1}
  S2.errs.sort((x,y)=>y.drop-x.drop);S2.errs=S2.errs.slice(0,16);
