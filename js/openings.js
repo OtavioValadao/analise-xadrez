@@ -104,9 +104,14 @@ function study(k){
    ${K.length?`<details class="sheet"${innerWidth>860?' open':''}><summary><b>Continuações conhecidas</b><span class="sm mut">${K.length} na base</span></summary><ul class="op-list">${K.map(x=>`<li><button class="lrow" data-op="${esc(x.k)}"><span>${esc(x.n.split(':').slice(1).join(':').trim()||x.n)}<span class="sm faint"> · ${esc(sanOf(x))}</span></span></button></li>`).join('')}</ul></details>`:''}
    ${devs.length?`<details class="sheet"${innerWidth>860?' open':''}><summary><b>Onde suas partidas saíram da linha</b><span class="sm mut">${devs.length}</span></summary><ul class="op-devs">${devs.map(x=>devRow(x,l)).join('')}</ul></details>`:''}
    ${other>0?`<p class="sm faint" style="margin:0">${other} ${other>1?'partidas suas chegaram':'partida sua chegou'} a outra posição com o mesmo nome.${[...row.LC.keys()].filter(x=>x!==l).slice(0,3).map(x=>` <button class="lnk sm" data-op="${esc(x.k)}">${esc(sanLine(x))}</button>`).join(' ·')}</p>`:''}
+   ${mdRefs(l,c)}
    ${exIds.length?`<div class="card" style="padding:14px"><b>Posições das suas partidas nesta abertura</b><p class="sm mut" style="margin:4px 0 8px">${exIds.length} posições da abertura e do começo do meio-jogo, para aplicar em situações novas.</p><button class="btn sm" data-op-ex="${esc(l.k)}">${ico('target')}Resolver</button></div>`:''}
   </div></div>${src()}</div>`;
 }
+/* etapa 3: partidas de mestres na mesma variante ou família (js/models.js) */
+function mdRefs(l,c){if(!LAL.modelsReady)return '';if(!LAL.modelsReady()){if(!LAL.modelsFailed())LAL.modelsLoad().then(()=>{if(S.ui.opSel===l.k)LAL.render()}).catch(()=>{});return ''}
+ const L=LAL.modelsForOpening(l.n,l.fam,c);if(!L.length)return '';
+ return `<details class="sheet"${innerWidth>860?' open':''}><summary><b>Partidas de mestres nesta abertura</b><span class="sm mut">${L.length}</span></summary>${LAL.modelRefList(L)}</details>`}
 function sanLine(x){try{const ch=new Chess();return x.u.map((u,i)=>{const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return (i%2===0?`${i/2+1}.`:'')+m.san}).join(' ')}catch(e){return x.n}}
 function sanOf(x){try{const ch=new Chess();let s='';x.u.forEach((u,i)=>{const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(i===x.u.length-1)s=(ch.turn()==='b'?`${Math.ceil(x.u.length/2)}.`:`${Math.ceil(x.u.length/2)}…`)+m.san});return s}catch(e){return ''}}
 function devRow(x,l){const g=x.g,d=x.d;

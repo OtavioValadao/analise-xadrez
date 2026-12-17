@@ -77,6 +77,9 @@ const where=(F,me)=>{const [r]=rf(F.m.to);const rel=me==='w'?8-r:r+1;
  if((F.t==='r'||F.t==='q')&&rel===8)return 'para a última fileira';if(F.nearKing)return 'para perto do rei adversário';if(F.center)return 'para o centro';if(F.t==='r'&&rel===7)return 'para a sétima fileira, atrás dos peões adversários';if(F.bigCenter)return 'para uma casa mais central';return F.m.to[0]<='d'?'para a ala da dama':'para a ala do rei'};
 function moveSentence(fen,u,who='Você'){/* descreve o lance sem notação */
  const F=features(fen,u);if(!F)return '';const me=F.m.color,t=F.t,you=who==='Você';
+ if(!you&&who!=='O adversário'){/* terceira pessoa com nome (partidas de referência) */
+  if(F.castle)return `${who} faz o roque ${F.castle}.`;if(F.promo)return `O peão de ${who} chega à última fileira e vira ${art(F.promo)}.`;
+  let s=F.cap?`${who} captura ${art(F.cap)} com ${art(t)}`:`${who} leva ${art(t)} ${where(F,me)}`;if(F.mate)s+=' e dá xeque-mate';else if(F.check)s+=' com xeque';return s+'.'}
  const mine=x=>(FEM[x]?'a sua ':'o seu ')+NM[x];
  if(F.castle)return `${who} faz o roque ${F.castle}, protegendo o rei e ligando as torres.`;
  if(F.promo)return `${you?'Seu peão':'O peão adversário'} chega à última fileira e vira ${art(F.promo)}.`;
@@ -166,7 +169,7 @@ function hint(o,level){
  return idea(F,o.fen.split(' ')[1],lvl())+' A casa de destino está destacada.';
 }
 /* nota curta para um lance qualquer no visualizador */
-function plyText(fen,u,mine){return moveSentence(fen,u,mine?'Você':'O adversário')}
+function plyText(fen,u,mine,who){return moveSentence(fen,u,who||(mine?'Você':'O adversário'))}
 Object.assign(LAL,{grid,attackers,hanging,threats,features,motifs,MOTIF,explainMove,explainHTML,posText,hint,plyText,NM,evalWords,coachLevel:lvl});
 
 /* ================= mascote: Galope ================= */

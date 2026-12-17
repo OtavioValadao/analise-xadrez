@@ -267,7 +267,7 @@ function render(){
  const m=$('#main');const V=VIEWS[S.route.v]||VIEWS.painel;
  m.innerHTML=V();const after=AFTER[S.route.v];after&&after();
  /* modo de estudo: no celular, a barra superior sai enquanto há uma mesa de exercício aberta */
- document.body.classList.toggle('study',!!m.querySelector('.mesa,.vw'));
+ document.body.classList.toggle('study',!!m.querySelector('.mesa,.vw,.op-study'));
  {const sb=m.querySelector('.pg-h .seg [aria-selected=true]');if(sb){const sg=sb.parentElement;if(sg.scrollWidth>sg.clientWidth)sg.scrollLeft=sb.offsetLeft-(sg.clientWidth-sb.offsetWidth)/2}}
  setStatus(S.sync.state,S.sync.text||'Pronto',S.sync.p);updBadges();updMe();
 }
