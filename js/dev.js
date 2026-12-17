@@ -353,6 +353,8 @@ window.addEventListener('offline',()=>{S.offline=true;LAL.setStatus('err','Sem i
  S.cfg={...S.cfg,...(K.cfg||{})};S.user=K.user||'';LAL.applyBoard();
  for(const [k,v] of await LAL.getAll('games')){if(!v||!v.key)continue;S.games.set(k,v);byKey.set(keyOf(k),v)}
  for(const [k,v] of await LAL.getAll('ana'))S.ana.set(k,v);
+ /* v3.5.1: precisão recalculada das avaliações já salvas (sem motor, sem reanálise) */
+ {const fix=[];for(const [k,a] of S.ana){const g=S.games.get(k);try{if(g&&LAL.reAcc(a,g))fix.push([k,a])}catch(e){}}if(fix.length)LAL.putMany('ana',fix).catch(()=>{})}
  if(S.user)await loadUser(K);
  const qu=new URLSearchParams(location.search).get('u');
  if(qu&&/^[\w-]{2,30}$/.test(qu)&&qu.toLowerCase()!==S.user){await LAL.setUser(qu.toLowerCase());return}

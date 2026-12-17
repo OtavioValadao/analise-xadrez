@@ -5,6 +5,15 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## V3.5.1: precisão mais fiel nas derrotas
+- A precisão estimada fazia uma média simples dos lances. Depois de um erro grave, com a partida já perdida, quase
+  todo lance tem queda zero e vale 100%, então a média ficava alta mesmo na derrota.
+- Agora: erros graves pesam mais (média ponderada pela volatilidade da posição e média harmônica, como no método
+  público do Lichess), e lances com a partida já decidida (chance de vencer até 5% ou a partir de 95%, antes e depois
+  do lance) ficam fora da média. Partidas sem erros não mudam.
+- As análises salvas são recalculadas ao abrir o app, a partir das avaliações já guardadas: sem motor e sem
+  reanálise. O número continua diferente da precisão oficial do site de partidas, cujo método não é público.
+
 ## Novidades da V3.5: partidas de referência (núcleo de aprendizado, etapa 3)
 - **Treino › Mestres**: 151 partidas de Fischer e Tal, dos livros *My 60 Memorable Games* e *The Life and Games of
   Mikhail Tal*, a partir de uma transcrição em domínio público (brianerdelyi/ChessPGN, CC0). Só lances e cabeçalhos:
@@ -154,6 +163,9 @@ Os dados ficam salvos no navegador (IndexedDB), separados por usuário; nada é 
   porque obrigariam uma consulta CORS prévia que a API pode não aceitar.
 
 ## Limitações conhecidas
+- A precisão estimada segue o método público do Lichess com uma regra própria (lances com a partida decidida fora da
+  média). Não reproduz a precisão oficial do site de partidas, cujo método não é público; as metas de precisão das
+  faixas de rating foram mantidas.
 - O `ETag` não é legível pelo JavaScript em respostas CORS; o app usa a revalidação do próprio navegador,
   o `Cache-Control` (max-age) e o `Last-Modified`, além de um resumo do conteúdo para saber se o mês mudou.
 - Os testes automáticos usam uma API simulada com dados fictícios e um navegador headless (Chromium).
