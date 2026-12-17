@@ -7,3 +7,4 @@ v3.2.0 0d89938 v3.2: tabuleiro animado, explicações em linguagem humana, trein
 v3.2.1 2862a7a Mesa de Aprendizado: treino e partida num só ambiente, ajuda progressiva, modos de estudo
 v3.2.2 2808092 Toque no tabuleiro sem cursor tracejado nem brilho; menos cores no retorno do lance
 v3.3.0 f6fe987 Núcleo de aprendizado (etapa 1): currículo, nível por fase, domínio por conceito, prioridade de estudo, posições além dos erros
+v3.4.0 40dc716 Núcleo de aprendizado (etapa 2): aberturas e variantes reconhecidas pela posição, repertório, estudo e treino da linha
