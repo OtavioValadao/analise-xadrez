@@ -7,7 +7,7 @@ const ok=reporter('training');
  const T='#tbd';
  const goSess=()=>p.evaluate(()=>{location.hash='treino';LAL.S.ui.tsub='sessao';LAL.resetTrainer();LAL.render()});
  const toMove=async()=>{const s=await TRs(p);if(s&&s.stage==='ask')await p.click('[data-tr=skipq]');await sleep(100)};
- const altMove=()=>p.evaluate(()=>{const o=LAL._dbg.TR.p.o;const c=new Chess(o.fen);const m=c.moves({verbose:true}).find(m=>m.from+m.to!==o.bu.slice(0,4)&&m.from+m.to!==o.u.slice(0,4)&&!m.promotion);return m.from+m.to});
+ const altMove=()=>p.evaluate(()=>{const o=LAL._dbg.TR.p.o;const c=new Chess(o.fen);const m=c.moves({verbose:true}).find(m=>m.from+m.to!==o.bu.slice(0,4)&&m.from+m.to!==o.u.slice(0,4)&&!m.promotion);return m?m.from+m.to:null});
 
  /* plano: sessão montada a partir do diagnóstico */
  await p.evaluate(()=>{LAL.S.sess=null});await goSess();await sleep(600);
@@ -64,6 +64,9 @@ const ok=reporter('training');
  ok('explorar: lances não contam como resposta; desfazer/refazer e voltar',ex1===1&&ex2===0&&(await TRs(p)).stage==='move'&&!(await TRs(p)).done);
 
  /* falha do motor: não conta como erro, deixa avançar, SRS intacto */
+ /* precisa de uma posição com um terceiro lance legal (nem o certo nem o da partida) */
+ for(let k=0;k<6&&!(await altMove());k++){await p.click('#tctl details.more>summary');await p.click('[data-tr=skip]');await sleep(300);await toMove()}
+ s=await TRs(p);
  const tr0=await p.evaluate(id=>JSON.stringify(LAL.S.train[id]||null),s.id);
  await p.evaluate(()=>{LAL._dbg.TR.eng={ready:Promise.resolve(),go:()=>Promise.reject(new Error('falha simulada')),restart:()=>Promise.reject(new Error('x')),kill(){}}});
  await playSq(p,T,await altMove());await idle(p);await sleep(200);
