@@ -324,7 +324,7 @@ function trilha(){
  if(S.ui.concept&&CBY.has(S.ui.concept))return conceptView(S.ui.concept);
  const R=recommend();
  return recCard(R,{empty:true})+`<h3 style="margin:18px 0 10px">Por fase da partida</h3>${phaseCards(R.phases)}<h3 style="margin:18px 0 10px">Trilha de conceitos</h3><div class="grid g3">${conceptList()}</div>
- <p class="sm faint" style="margin-top:10px">Etapa 1 do núcleo de aprendizado. Aberturas por variante, partidas de referência e estruturas de peões ainda não fazem parte da trilha.</p>`;
+ <p class="sm faint" style="margin-top:10px">Variantes de abertura: Análise › Repertório. Partidas de referência: Treino › Mestres. Estruturas de peões e mais finais teóricos ainda não fazem parte da trilha.</p>`;
 }
 /* diagnóstico inicial: poucas posições de uma fase, quando faltam dados */
 function placement(k){
