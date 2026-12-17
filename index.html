@@ -587,6 +587,22 @@ details.more>summary::-webkit-details-marker{display:none}
 .vw .mvbox .cbub-b{background:none;padding:0;border-radius:0}
 .vw .mvbox .cbub .cbub-a{display:none}
 @media(max-width:700px){.vhd h1{font-size:18px}.vhd{margin-bottom:8px}.vmodes{display:flex;margin-bottom:10px}.vmodes button{flex:1 0 auto;padding:8px 10px}}
+/* núcleo de aprendizado (v3.3) */
+.learn-main{margin-bottom:16px;background:linear-gradient(120deg,var(--acc2),var(--sf) 70%)}
+.lq{display:grid;gap:8px;margin:8px 0 12px}
+.lq>div{display:grid;grid-template-columns:150px 1fr;gap:10px}
+.lq dt{font-size:13px;font-weight:700;color:var(--mut)}.lq dd{margin:0;font-size:14.5px}
+.learn-x{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.learn-sec{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.lvwhy{display:inline}.lvwhy summary{display:inline;cursor:pointer;color:var(--accink);font-weight:500}.lvwhy[open] summary{display:none}
+.learn-list ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:9px 8px;min-height:44px;font:inherit;color:var(--ink);cursor:pointer}
+.lrow:hover{background:var(--sf2)}.lrow .tag{flex:none;margin:0}
+.lsteps{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:ls}
+.lsteps>li{position:relative;padding:14px 16px 14px 52px;background:var(--sf);border:1px solid var(--line);border-radius:14px;counter-increment:ls}
+.lsteps>li::before{content:counter(ls);position:absolute;left:14px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.lsteps>li>b{display:block;margin-bottom:8px}
+@media(max-width:700px){.lq>div{grid-template-columns:1fr;gap:2px}}
 /* responsive */
 @media(max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.vw,.tr{grid-template-columns:minmax(0,1fr)}.vw>div:first-child,.tr>div:first-child{max-width:560px;width:100%;margin:0 auto}.gr{grid-template-columns:4px 56px minmax(0,1.4fr) minmax(0,1fr) 70px 90px}.gr .tc{display:none}}
 @media(max-width:860px){
@@ -645,5 +661,6 @@ details.more>summary::-webkit-details-marker{display:none}
 <script src="js/train.js"></script>
 <script src="js/dev.js"></script>
 <script src="js/plan.js"></script>
+<script src="js/learn.js"></script>
 </body>
 </html>

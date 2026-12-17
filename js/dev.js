@@ -237,8 +237,9 @@ function nextActivity(A,band){
 VIEWS.plano=function(){
  const A=analysed(),G=myGames();if(S.ui.psub==='competencias')S.ui.psub='diagnostico';const sub=S.ui.psub;
  const mc=mainClass(G),cur=curRating(mc)||1000;const band=BANDS.find(b=>cur<b.max);
- const head=`<div class="pg-h"><div><h1>Evolução</h1><p>Rating em ${CLN[mc]}: ${cur} · faixa ${band.nome} · ${A.length} partidas analisadas.</p></div>${seg('psub',sub,[['resumo','Resumo'],['diagnostico','Diagnóstico'],['diario','Diário'],['plano','Plano']])}</div>`;
+ const head=`<div class="pg-h"><div><h1>Evolução</h1><p>Rating em ${CLN[mc]}: ${cur} · faixa ${band.nome} · ${A.length} partidas analisadas.</p></div>${seg('psub',sub,[['trilha','Trilha'],['resumo','Resumo'],['diagnostico','Diagnóstico'],['diario','Diário'],['plano','Plano']])}</div>`;
  if(sub==='diario')return head+diario();
+ if(sub==='trilha'&&LAL.trilha)return head+(A.length?LAL.trilha():`<div class="card empty"><h3>A trilha aparece com as primeiras partidas analisadas</h3><p>Enquanto isso, as lições de final já estão disponíveis em Treino › Finais.</p></div>`);
  if(!A.length)return head+`<div class="card empty"><h3>A evolução aparece com as primeiras partidas analisadas</h3><p>Nenhum diagnóstico é mostrado sem dados suficientes.</p></div>`;
  const sk=skills(A);
  if(sub==='diagnostico')return head+diagView(A,band);
@@ -311,7 +312,7 @@ async function importPGN(txt){const blocks=txt.replace(/\r/g,'').split(/\n\s*\n(
 /* ================= usuário ================= */
 function loadUser(K){
  const u=S.user;const g=k=>K[k+':'+u];
- S.profile=g('profile')||null;S.profAt=g('profAt')||0;S.stats=g('stats')||null;S.months=g('months')||{};S.train=g('train')||{};S.tlog=g('tlog')||[];S.tlog.forEach(e=>{if(!e.k&&e.q!=null)e.k=e.q>=5?'first':e.q>=3?'later':e.q===2?'fail':'shown'});/* histórico da v3.0 não distinguia dica de segunda tentativa */S.log=g('log')||{};S.acad=g('acad')||{};S.sess=g('sess')||null;S.lossrev=g('lossrev')||{};S.cycle=g('cycle')||null;S.lastSync=g('lastSync')||0;
+ S.profile=g('profile')||null;S.profAt=g('profAt')||0;S.stats=g('stats')||null;S.months=g('months')||{};S.train=g('train')||{};S.tlog=g('tlog')||[];S.tlog.forEach(e=>{if(!e.k&&e.q!=null)e.k=e.q>=5?'first':e.q>=3?'later':e.q===2?'fail':'shown'});/* histórico da v3.0 não distinguia dica de segunda tentativa */S.log=g('log')||{};S.acad=g('acad')||{};S.sess=g('sess')||null;S.lossrev=g('lossrev')||{};S.cycle=g('cycle')||null;S.learn=g('learn')||null;S.lastSync=g('lastSync')||0;
 }
 /* troca de usuário: encerra a sessão anterior (sincronização, análise e treino) antes de carregar o novo perfil */
 LAL.setUser=async function(u){

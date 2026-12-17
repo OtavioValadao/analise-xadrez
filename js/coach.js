@@ -128,6 +128,8 @@ function explainMove(o){
   if(Fp.selfHang&&!X.why.includes('captura'))X.why+=` ${art(Fp.t,true)} ficou numa casa onde pode ser capturad${FEM[Fp.t]?'a':'o'}.`;
   if(Fp.doubled)X.why+=' Além disso, a captura deixou peões dobrados.';
   if(Fp.earlyQueen&&o.ph==='o')X.why+=' Sair com a dama tão cedo costuma custar tempo de desenvolvimento.';}
+ if(o.kind==='chance'){X.kind='Erro do adversário para aproveitar';if(o.found){X.what='Na partida, você encontrou esta resposta. Aqui o objetivo é reconhecer a ideia de novo.';X.why=''}else if(X.what)X.what='Na partida: '+X.what[0].toLowerCase()+X.what.slice(1)}
+ if(o.kind==='ideia'){X.kind='Princípio de abertura';if(X.what)X.what='Na partida: '+X.what[0].toLowerCase()+X.what.slice(1)}
  /* ameaça ignorada */
  const T=threats(o.fen);
  if(T.mate)X.threat=`O adversário ameaçava xeque-mate com ${dele(T.mate.t)}. Essa ameaça precisava ser resolvida primeiro.`;

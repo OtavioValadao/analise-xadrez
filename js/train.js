@@ -16,7 +16,7 @@ function puzzles(){
  const out=[...byPos.values()];
  pc={sig,list:out,map:new Map(out.map(p=>[p.id,p]))};return out;
 }
-const pById=id=>{puzzles();return pc.map.get(id)};
+const pById=id=>{puzzles();return pc.map.get(id)||(LAL.extraP?LAL.extraP(id):null)};
 const gamePuzzles=g=>puzzles().filter(p=>p.g.key===g.key);
 const KIND_BAD=new Set(['fail','shown']);
 function difficult(p){const s=S.train[p.id];if(!s)return false;const last=s.hist&&s.hist[s.hist.length-1];return (s.fail||0)>=2||(s.lapses||0)>=2||KIND_BAD.has(last)||(s.ef||2.5)<2.1}
@@ -32,7 +32,7 @@ const KLABEL={first:'de primeira',hint:'com dica',second:'na segunda tentativa',
 function quality(k,hints,ms){if(k==='first')return ms>12e4?4:5;if(k==='hint')return hints>=2?3:4;if(k==='second')return 3;if(k==='fail')return 1;return 0}
 function grade(p,k,info={}){
  const now=Date.now();const ms=info.ms??null,hints=info.hints||0,tries=info.tries||0;
- const entry={t:now,id:p.id,g:p.g.key,tags:p.o.tags,ph:p.o.ph,mate:!!p.o.n,k,ms,h:hints,tr:tries,src:TR.src,qa:TR.qOk,timed:!!TR.deadline,mo:LAL.motifs?LAL.motifs(p.o.fen,p.o.bu):[]};
+ const entry={t:now,id:p.id,g:p.g.key,tags:p.o.tags,ph:p.o.ph,mate:!!p.o.n,k,ms,h:hints,tr:tries,src:TR.src,c:TR.set&&TR.set.c||null,ks:p.o.kind||'erro',qa:TR.qOk,timed:!!TR.deadline,mo:LAL.motifs?LAL.motifs(p.o.fen,p.o.bu):[]};
  if(k==='engine'){/* o motor não conferiu: guarda a tentativa, não mexe no domínio nem na repetição espaçada e deixa avançar */
   entry.q=null;S.tlog.push(entry);kvU('tlog',S.tlog);
   if(TR.src==='sessao'&&S.sess&&S.sess.ids.includes(p.id)&&!S.sess.res[p.id]){S.sess.res[p.id]={q:null,ok:null,k};kvU('sess',S.sess)}
@@ -131,6 +131,8 @@ function pickFree(){
  const L=puzzles().filter(p=>temaOk(p,S.ui.tema)).filter(p=>{const s=S.train[p.id];return hard?!(s&&now-s.last<10*6e4):!s||s.due<=now});
  L.sort((a,b)=>hard?((S.train[b.id].fail||0)-(S.train[a.id].fail||0)):(S.train[a.id]?0:1)-(S.train[b.id]?0:1)||priority(b,tw,now)-priority(a,tw,now));return L[0]||null}
 function startSet(kind,g,ids,title){TR.set={kind,key:g.key,opp:g.opp,ids,res:{},title};S.ui.tsub=kind==='jogo'?'jogo':'derrotas';resetTrainer()}
+/* sessão de um conceito da trilha (núcleo de aprendizado) */
+LAL.startConceptSet=(c,ids,title)=>{TR.set={kind:'jogo',key:'',opp:'',ids,res:{},title,c:c||null,learn:true};S.ui.tsub='jogo';resetTrainer()};
 function startGameSession(g){startSet('jogo',g,gamePuzzles(g).map(p=>p.id),'Desta partida')}
 LAL.startGameSession=startGameSession;
 
@@ -250,7 +252,7 @@ function ctxLine(p){
 function activity(p,src){
  if(src==='sessao'){const w=LAL.planWhy?LAL.planWhy(p.id):'';return w||'Treino de hoje'}
  if(src==='livre'){const t=TEMAS.find(x=>x[0]===S.ui.tema);return 'Por tema · '+(t?t[1]:'Todas')}
- if(TR.set)return `${TR.set.title} · contra ${TR.set.opp}`;return 'Treino';
+ if(TR.set)return TR.set.learn?`Trilha · ${TR.set.title}`:`${TR.set.title} · contra ${TR.set.opp}`;return 'Treino';
 }
 function trainerHTML(p,ctx){
  const o=p.o,me=o.fen.split(' ')[1];
@@ -351,7 +353,7 @@ function parseTyped(fen,txt){
 }
 
 
-function segs(){const t=S.ui.tsub;const L=[['sessao','Hoje'],['livre','Por tema'],['derrotas','Review guiado'],['revisao','Domínio'],['finais','Finais']];if(TR.set&&TR.set.kind==='jogo')L.splice(1,0,['jogo','Partida']);return `<div class="seg" role="tablist" aria-label="Seções do treino">${L.map(([k,n])=>`<button role="tab" data-tsub="${k}" aria-selected="${t===k}">${n}</button>`).join('')}</div>`}
+function segs(){const t=S.ui.tsub;const L=[['sessao','Hoje'],['livre','Por tema'],['derrotas','Review guiado'],['revisao','Domínio'],['finais','Finais']];if(TR.set&&TR.set.kind==='jogo')L.splice(1,0,['jogo',TR.set.learn?'Trilha':'Partida']);return `<div class="seg" role="tablist" aria-label="Seções do treino">${L.map(([k,n])=>`<button role="tab" data-tsub="${k}" aria-selected="${t===k}">${n}</button>`).join('')}</div>`}
 function streak(){const today=day(Date.now());let n=0;for(let d=new Date();;d.setDate(d.getDate()-1)){const k=day(d.getTime());if(S.log[k]?.n)n++;else if(k!==today)break;if(n>3650)break}return n}
 function setBar(G){return `<div class="sessbar" role="img" aria-label="Progresso">${G.ids.map(id=>`<i class="${id===TR.p?.id&&TR.done?(TR.res?.ok?'ok':'no'):G.res[id]===true?'ok':G.res[id]===false?'no':id===TR.p?.id?'cur':''}"></i>`).join('')}</div>`}
 function runSet(head){
@@ -362,6 +364,7 @@ function runSet(head){
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-gstart>${ico('target')}Começar</button>${g?`<a class="btn ghost" href="#partida/${keyOf(g.key)}">Ver a partida inteira primeiro</a>`:''}<button class="btn ghost" data-gcancel>Voltar</button></div></div>`}
  if(!TR.p){const ok=Object.values(G.res).filter(Boolean).length;const g=byKey.get(keyOf(G.key));TR.lastSet=G.ids;TR.set=null;
   if(G.kind==='derrota'&&g)return head+lossDone(g,ok,G.ids.length);
+  if(G.learn)return head+`<div class="card empty"><h3>${esc(G.title)}: sessão concluída</h3><p>${ok} de ${G.ids.length} certas. As posições voltam em revisão espaçada; o domínio do tema conta posições diferentes em dias diferentes.</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${G.c?`<a class="btn pri" href="#plano" data-learn-open="${G.c}">Ver o tema na trilha</a>`:`<a class="btn pri" href="#plano" data-k="psub" data-sub="trilha">Ver a trilha</a>`}<button class="btn" data-tsub="sessao">Treino de hoje</button></div></div>`;
   if(G.title==='Posições parecidas')return head+`<div class="card empty"><h3>Posições parecidas concluídas</h3><p>${ok} de ${G.ids.length} certas. Elas entram na sua revisão espaçada.</p><button class="btn pri" data-tsub="sessao">Voltar ao treino de hoje</button></div>`;
   return head+`<div class="card empty"><h3>Posições da partida contra ${esc(G.opp)} concluídas</h3><p>${ok} de ${G.ids.length} certas. Elas voltam para revisão nos próximos dias.</p><button class="btn pri" data-tsub="sessao">Voltar ao treino de hoje</button></div>`}
  return head+trainerHTML(TR.p,{n:`${G.ids.indexOf(TR.p.id)+1} de ${G.ids.length}`,bar:setBar(G)});
@@ -532,6 +535,7 @@ const TRACKS=[
 ];
 const ALL_L=TRACKS.flatMap(t=>t.L.map(l=>({...l,track:t.id})));
 LAL.TRACKS=TRACKS;LAL.ALL_L=ALL_L;
+LAL.startLessonById=id=>{startLesson(id);LAL.render()};
 const AC={L:null,fen:null,hist:[],sel:null,promo:null,thinking:false,over:null,eng:null,moves:0,msg:''};
 LAL._dbg={TR,AC};
 const GOAL={mate:'Dê xeque-mate',promote:'Promova o peão mantendo a vantagem',hold:'Segure o empate'};
@@ -560,7 +564,7 @@ function drawAcademy(){
 }
 function nextLessonBtn(){const k=ALL_L.findIndex(x=>x.id===AC.L.id);const n=ALL_L.slice(k+1).find(x=>!S.acad[x.id]?.done)||ALL_L[k+1];return n?`<button class="btn pri" data-lesson="${n.id}">Próximo: ${esc(n.n)}</button>`:'<button class="btn pri" data-acexit>Voltar às trilhas</button>'}
 async function acEngine(){AC.eng=AC.eng||new Engine();try{await AC.eng.ready}catch(e){await AC.eng.restart()}return AC.eng}
-function acEnd(ok,t){AC.over={ok,t};if(ok){const s=S.acad[AC.L.id];s.done=true;s.best=s.best?Math.min(s.best,AC.moves):AC.moves;kvU('acad',S.acad)}drawAcademy()}
+function acEnd(ok,t){AC.over={ok,t};if(ok){const s=S.acad[AC.L.id];s.done=true;s.w=(s.w||[]).concat(Date.now()).slice(-20);s.best=s.best?Math.min(s.best,AC.moves):AC.moves;kvU('acad',S.acad)}drawAcademy()}
 async function acMove(u){
  const l=AC.L,side=l.side||'w';const ch=new Chess(AC.fen);const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(!m)return;
  AC.hist.push({fen:AC.fen,u});AC.fen=ch.fen();AC.moves++;AC.sel=null;AC.promo=null;AC.msg='';

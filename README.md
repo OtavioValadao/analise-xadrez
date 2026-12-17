@@ -5,6 +5,19 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## Novidades da V3.3: núcleo de aprendizado (etapa 1)
+- **Trilha** (Evolução › Trilha e cartão no Painel): uma prioridade de estudo por vez, com por quê (só com dados
+  das suas partidas, ou “fundamento ainda não estudado”), o que muda nas partidas e como praticar; até duas
+  prioridades seguintes.
+- **Currículo próprio**: 18 conceitos de abertura, meio-jogo e final, com nível indicado, pré-requisitos e
+  critério de domínio. Cada conceito em três momentos: Entender, Praticar, Aplicar.
+- **Além dos erros**: posições em que o adversário errou e você podia aproveitar, e princípios de abertura
+  (desenvolver, rocar), tirados das análises já salvas, sem reanálise.
+- **Nível por fase**: o rating é o ponto de partida; precisão na fase e acerto nos exercícios ajustam. Com poucos
+  dados numa fase, o app diz isso e oferece um diagnóstico inicial por exercícios.
+- **Domínio de verdade**: várias posições, em dias diferentes, com revisão; erros recentes devolvem o tema para
+  revisão. Falha do motor não conta. Plano das próximas etapas em `docs/v3.3-nucleo-de-aprendizado.md`.
+
 ## Novidades da V3.2.1: Mesa de Aprendizado
 - **Tabuleiro, treinador e explicação num só ambiente.** No treino, de cima para baixo: atividade e
   progresso, etapa atual (Observar · Jogar · Entender), objetivo curto, tabuleiro, controles da etapa logo
@@ -138,6 +151,7 @@ Os dados ficam salvos no navegador (IndexedDB), separados por usuário; nada é 
 - `js/coach.js`: leitura da posição (ameaças, motivos táticos), frases em linguagem humana e o mascote
 - `js/train.js`: treinador interativo, sessão diária, domínio por tema, review guiado e academia de finais
 - `js/plan.js`: plano personalizado a partir do diagnóstico e painel de progresso
+- `js/learn.js`: núcleo de aprendizado: currículo, nível por fase, domínio por conceito e recomendação
 - `js/dev.js`: análise, evolução, diagnóstico, diário, configurações, PWA e início
 - `sw.js`, `manifest.webmanifest`, `icons/`: instalação e uso sem internet
 - `tests/`: testes reproduzíveis (veja `tests/README.md`)
