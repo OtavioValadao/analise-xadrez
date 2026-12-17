@@ -9,7 +9,7 @@ const SHOTS=path.join(__dirname,'results','shots');fs.mkdirSync(SHOTS,{recursive
  await onboard(p,E.url,{depth:8});
  const k=await p.evaluate(()=>{const g=LAL.myGames().find(g=>{const a=LAL.S.ana.get(g.key);return a&&a.sum.errs.length>2});return LAL.keyOf(g.key)+'/'+LAL.S.ana.get(g.key).sum.errs[1].i});
  const go=(v,sub)=>p.evaluate(([v,s])=>{if(s){if(v==='treino'){LAL.S.ui.tsub=s;LAL.resetTrainer()}else LAL.S.ui.psub=s}location.hash=v;LAL.render()},[v,sub]);
- const VIEWS=[['painel'],['partidas'],['analise'],['treino','sessao'],['treino','livre'],['treino','derrotas'],['treino','revisao'],['treino','finais'],['plano','resumo'],['plano','diagnostico'],['plano','diario'],['plano','plano'],['partida/'+k]];
+ const VIEWS=[['painel'],['partidas'],['analise'],['treino','sessao'],['treino','livre'],['treino','derrotas'],['treino','revisao'],['treino','finais'],['treino','mestres'],['plano','resumo'],['plano','diagnostico'],['plano','diario'],['plano','plano'],['partida/'+k]];
  const SIZES=[[320,640],[360,740],[390,844],[430,932],[768,1024],[1366,900],[844,390],[740,360]];
  let over=[],overlap=[],mesa=[];
  for(const [w,h] of SIZES){await p.setViewportSize({width:w,height:h});

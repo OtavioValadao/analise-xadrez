@@ -5,6 +5,15 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## Novidades da V3.5: partidas de referência (núcleo de aprendizado, etapa 3)
+- **Treino › Mestres**: 151 partidas de Fischer e Tal, dos livros *My 60 Memorable Games* e *The Life and Games of
+  Mikhail Tal*, a partir de uma transcrição em domínio público (brianerdelyi/ChessPGN, CC0). Só lances e cabeçalhos:
+  os comentários dos livros não estão no app, e nada é completado (sem ratings ou dados que a fonte não traz).
+- **Por que esta partida para você**: mesma variante ou família que você joga (e de que lado), ou chegada ao final
+  quando o diagnóstico pede atenção a ele. Sem relação, o app diz isso. Fatos da partida calculados dos lances.
+- **Acompanhar e adivinhar**: siga lance a lance, ou tente adivinhar os lances do mestre depois da teoria;
+  nas diferenças, compare os dois lances com o motor. Ligado ao estudo da variante e à trilha de finais.
+
 ## Novidades da V3.4: aberturas e variantes (núcleo de aprendizado, etapa 2)
 - **Repertório por variante** (Análise › Repertório): a variante é reconhecida pela posição alcançada, inclusive
   por transposição, usando a base de aberturas do Lichess (domínio público, CC0). Por cor: partidas, pontos,
@@ -138,6 +147,8 @@ Os dados ficam salvos no navegador (IndexedDB), separados por usuário; nada é 
 - **Base de aberturas** (`data/openings.json`): gerada de [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
   (CC0) por `tools/build-openings.js`; é um arquivo do próprio app, sem consulta externa em uso. Se não carregar, o
   repertório aparece resumido por família, como antes, com opção de tentar de novo.
+- **Partidas de referência** (`data/models.json`): geradas de [brianerdelyi/ChessPGN](https://github.com/brianerdelyi/ChessPGN)
+  (CC0) por `tools/build-models.js`; arquivo do próprio app, sem consulta externa em uso.
 - A revalidação HTTP usa `cache: 'no-cache'` (o navegador envia `If-None-Match`/`If-Modified-Since`
   quando a API fornece `ETag`/`Last-Modified`). Cabeçalhos condicionais próprios não são enviados,
   porque obrigariam uma consulta CORS prévia que a API pode não aceitar.
@@ -168,6 +179,7 @@ Os dados ficam salvos no navegador (IndexedDB), separados por usuário; nada é 
 - `js/learn.js`: núcleo de aprendizado: currículo, nível por fase, domínio por conceito e recomendação
 - `js/openings.js`: aberturas e variantes: reconhecimento pela posição, repertório, estudo e treino da linha
 - `data/openings.json`, `tools/build-openings.js`: base de aberturas (lichess-org/chess-openings, CC0) e o conversor
+- `js/models.js`, `data/models.json`, `tools/build-models.js`: partidas de referência (brianerdelyi/ChessPGN, CC0), tela e conversor
 - `js/dev.js`: análise, evolução, diagnóstico, diário, configurações, PWA e início
 - `sw.js`, `manifest.webmanifest`, `icons/`: instalação e uso sem internet
 - `tests/`: testes reproduzíveis (veja `tests/README.md`)

@@ -302,7 +302,7 @@ function conceptView(id){
    <li><b>Entender</b>${LAL.bubble?LAL.bubble({mood:'explica',text:c.txt}):`<p>${esc(c.txt)}</p>`}<p class="sm mut" style="margin:6px 0 0">${esc(c.gain)}</p>${ev.games?`<p class="sm" style="margin:6px 0 0">Nas suas partidas: erro com este tema em ${ev.games} das últimas ${ev.of} analisadas.</p>`:''}</li>
    <li><b>Praticar</b><p class="sm mut" style="margin:2px 0 8px">${mat.n?esc(c.lessons?`${mat.n} lições de final contra o motor.`:`${mat.n} posições disponíveis: ${[mat.own&&`${mat.own} com erro seu`,mat.chance&&`${mat.chance} em que o adversário errou`,mat.ideia&&`${mat.ideia} de princípios de abertura`].filter(Boolean).join(', ')}.`):'Ainda não há posições para este tema nas suas partidas analisadas.'}</p>${mat.n?`<button class="btn pri" data-learn-go="${c.id}">${ico('target')}${M.n?'Continuar':'Começar'}</button>`:''}</li>
    <li><b>Aplicar</b><p class="sm mut" style="margin:2px 0 0">${c.lessons?'Repita as lições em outro dia, sem olhar o “Como fazer”.':'Cada sessão termina com posições novas, de outras partidas, que você ainda não viu. Elas voltam em revisão espaçada.'}</p></li>
-  </ol>${c.id==='abe_repert'?repLinks():''}
+  </ol>${c.id==='abe_repert'?repLinks():''}${c.f==='fin'&&c.id==='fin_tecnica'?mdLinks():''}
   <div class="card" style="margin-top:12px"><h3 style="margin-bottom:6px">Seu progresso</h3><p class="sm" style="margin:0">${esc(prog)}.</p><p class="sm faint" style="margin:6px 0 0">${esc(domTxt)}</p>${pre.length?`<p class="sm" style="margin:8px 0 0">Antes: ${pre.map(p=>`<button class="lnk sm" data-learn-open="${p.id}">${esc(p.n)}</button> ${chip(mastery(p).st)}`).join(' ')}</p>`:''}
   <p class="sm faint" style="margin:8px 0 0">O texto do tema é uma explicação didática do Lance a Lance. As posições vêm das suas partidas; o melhor lance é o indicado pelo Stockfish.</p></div></div>`;
 }
@@ -313,11 +313,18 @@ function repLinks(){
  const T=['w','b'].map(c=>[c,LAL.topLine(c)]).filter(x=>x[1]);if(!T.length)return '';
  return `<div class="card" style="margin-top:12px"><h3 style="margin-bottom:6px">Estudar a linha</h3><p class="sm mut" style="margin:0 0 8px">As variantes que você mais jogou, reconhecidas pela posição. Veja a linha da base, onde suas partidas saíram dela e treine jogando o seu lado.</p><ul class="op-list">${T.map(([c,r])=>`<li><button class="lrow" data-op="${esc(r.line.k)}" data-opc="${c}"><span><b>${esc(r.name)}</b><span class="sm faint"> · com ${c==='w'?'brancas':'pretas'} · ${r.n} ${r.n>1?'partidas':'partida'}</span></span>${ico('next','',16)}</button></li>`).join('')}</ul></div>`;
 }
+/* etapa 3: partidas de referência que chegam ao final (js/models.js) */
+function mdLinks(){
+ if(!LAL.modelsReady)return '';
+ if(!LAL.modelsReady()){if(!LAL.modelsFailed())LAL.modelsLoad().then(()=>{if(S.route.v==='plano'&&S.ui.concept==='fin_tecnica')LAL.render()}).catch(()=>{});return ''}
+ const L=LAL.modelsForEndgames();if(!L.length)return '';
+ return `<div class="card" style="margin-top:12px"><h3 style="margin-bottom:6px">Partidas de referência</h3><p class="sm mut" style="margin:0 0 8px">Partidas de mestres decididas depois de chegar à fase de final. Acompanhe lance a lance como a partida foi conduzida até o fim, ou tente adivinhar os lances.</p>${LAL.modelRefList(L)}</div>`;
+}
 function trilha(){
  if(S.ui.concept&&CBY.has(S.ui.concept))return conceptView(S.ui.concept);
  const R=recommend();
  return recCard(R,{empty:true})+`<h3 style="margin:18px 0 10px">Por fase da partida</h3>${phaseCards(R.phases)}<h3 style="margin:18px 0 10px">Trilha de conceitos</h3><div class="grid g3">${conceptList()}</div>
- <p class="sm faint" style="margin-top:10px">Etapa 1 do núcleo de aprendizado. Aberturas por variante, partidas de referência e estruturas de peões ainda não fazem parte da trilha.</p>`;
+ <p class="sm faint" style="margin-top:10px">Variantes de abertura: Análise › Repertório. Partidas de referência: Treino › Mestres. Estruturas de peões e mais finais teóricos ainda não fazem parte da trilha.</p>`;
 }
 /* diagnóstico inicial: poucas posições de uma fase, quando faltam dados */
 function placement(k){

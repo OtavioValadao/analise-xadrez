@@ -8,7 +8,7 @@ const seg=(k,cur,L)=>`<div class="seg" role="tablist">${L.map(([v,n])=>`<button 
 /* ================= análise ================= */
 VIEWS.analise=function(){
  const A=analysed();const sub=S.ui.sub;
- const head=`<div class="pg-h"><div><h1>Análise</h1><p>${A.length} partidas analisadas pelo ${esc(ENGINE_NAME)} (profundidade ${S.cfg.depth}).</p></div>${seg('sub',sub,[['padroes','Padrões'],['fases','Fases'],['mates','Mates'],['aberturas','Repertório']])}</div>`;
+ const head=`<div class="pg-h${sub==='aberturas'&&S.ui.opSel?' slim':''}"><div><h1>Análise</h1><p>${A.length} partidas analisadas pelo ${esc(ENGINE_NAME)} (profundidade ${S.cfg.depth}).</p></div>${seg('sub',sub,[['padroes','Padrões'],['fases','Fases'],['mates','Mates'],['aberturas','Repertório']])}</div>`;
  if(sub==='aberturas'){const v=LAL.repertoireView&&LAL.repertoireView();return head+(v||((LAL.openingsFailed&&LAL.openingsFailed()?`<div class="card" style="padding:12px 16px;margin-bottom:12px"><p class="sm" style="margin:0">A base de nomes das variantes não carregou, então o repertório aparece resumido por família. <button class="lnk sm" data-op-retry>Tentar de novo</button></p></div>`:'')+repertorio(A)))}
  if(!A.length)return head+`<div class="card empty"><h3>A análise está começando</h3><p>Os resultados aparecem aqui assim que as primeiras partidas forem analisadas.</p></div>`;
  return head+({padroes:aPadroes,fases:aFases,mates:aMates}[sub]||aPadroes)(A);
@@ -312,7 +312,7 @@ async function importPGN(txt){const blocks=txt.replace(/\r/g,'').split(/\n\s*\n(
 /* ================= usuário ================= */
 function loadUser(K){
  const u=S.user;const g=k=>K[k+':'+u];
- S.profile=g('profile')||null;S.profAt=g('profAt')||0;S.stats=g('stats')||null;S.months=g('months')||{};S.train=g('train')||{};S.tlog=g('tlog')||[];S.tlog.forEach(e=>{if(!e.k&&e.q!=null)e.k=e.q>=5?'first':e.q>=3?'later':e.q===2?'fail':'shown'});/* histórico da v3.0 não distinguia dica de segunda tentativa */S.log=g('log')||{};S.acad=g('acad')||{};S.sess=g('sess')||null;S.lossrev=g('lossrev')||{};S.cycle=g('cycle')||null;S.learn=g('learn')||null;S.rep=g('rep')||{};S.lastSync=g('lastSync')||0;
+ S.profile=g('profile')||null;S.profAt=g('profAt')||0;S.stats=g('stats')||null;S.months=g('months')||{};S.train=g('train')||{};S.tlog=g('tlog')||[];S.tlog.forEach(e=>{if(!e.k&&e.q!=null)e.k=e.q>=5?'first':e.q>=3?'later':e.q===2?'fail':'shown'});/* histórico da v3.0 não distinguia dica de segunda tentativa */S.log=g('log')||{};S.acad=g('acad')||{};S.sess=g('sess')||null;S.lossrev=g('lossrev')||{};S.cycle=g('cycle')||null;S.learn=g('learn')||null;S.rep=g('rep')||{};S.mod=g('mod')||{};S.lastSync=g('lastSync')||0;
 }
 /* troca de usuário: encerra a sessão anterior (sincronização, análise e treino) antes de carregar o novo perfil */
 LAL.setUser=async function(u){
