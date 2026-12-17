@@ -528,7 +528,7 @@ document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cls]');if(c){S.ui.cls=c.dataset.cls;render();return}
  const s=e.target.closest('[data-sub]');if(s){S.ui[s.dataset.k||'sub']=s.dataset.sub;render();return}
  const g=e.target.closest('[data-tag]');if(g){S.ui.tagSel=g.dataset.tag;render();return}
- const r=e.target.closest('[data-rep]');if(r){S.ui.repCor=r.dataset.rep;render();return}
+ const r=e.target.closest('[data-rep]');if(r){S.ui.repCor=r.dataset.rep;S.ui.opSel=null;render();return}
 });
 
 /* aviso quando novas partidas terminam de ser analisadas */
