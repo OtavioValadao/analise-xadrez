@@ -113,8 +113,8 @@ const ok=reporter('openings');
 
  /* celular: sem rolagem horizontal no estudo */
  await p.setViewportSize({width:360,height:740});await sleep(300);
- const ov=await p.evaluate(()=>({sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth,bw:document.querySelector('#opbd .cb').getBoundingClientRect().width}));
- ok('celular (360 px): estudo sem rolagem horizontal e tabuleiro legível',ov.sw<=ov.cw+1&&ov.bw>=240,JSON.stringify(ov));
+ const ov=await p.evaluate(()=>{document.querySelectorAll('.op-study details').forEach(d=>d.open=true);const cw=document.documentElement.clientWidth;const out=[...document.querySelectorAll('.op-study *')].filter(e=>e.getBoundingClientRect().right>cw+1).map(e=>e.className||e.tagName).slice(0,3);return {sw:document.documentElement.scrollWidth,cw,out,bw:document.querySelector('#opbd .cb').getBoundingClientRect().width}});
+ ok('celular (360 px): estudo sem rolagem horizontal e tabuleiro legível',ov.sw<=ov.cw+1&&!ov.out.length&&ov.bw>=240,JSON.stringify(ov));
  await p.setViewportSize({width:1280,height:860});
 
  /* isolamento: outro usuário não vê as linhas treinadas nem as partidas do anterior */

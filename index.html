@@ -604,6 +604,8 @@ details.more>summary::-webkit-details-marker{display:none}
 .lsteps>li>b{display:block;margin-bottom:8px}
 @media(max-width:700px){.lq>div{grid-template-columns:1fr;gap:2px}}
 /* aberturas e variantes (v3.4) */
+.op-chain{padding:0 18px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.op-chain .tag{white-space:normal;max-width:100%;margin:0}
+.op-moves{padding:0 14px}
 .op-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .op-fam .card-h{margin-bottom:4px}
 .op-grid{display:grid;grid-template-columns:minmax(0,480px) minmax(0,1fr);gap:20px;align-items:start}
@@ -616,6 +618,7 @@ details.more>summary::-webkit-details-marker{display:none}
 .op-devs{list-style:none;margin:0;padding:0 18px 14px;display:grid;gap:10px}
 .op-side .op-list{padding:0 10px 10px}
 #opbd .board{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+@media(max-width:520px){.op-list .lrow{flex-direction:column;align-items:flex-start;gap:4px}}
 @media(max-width:860px){.op-grid{grid-template-columns:minmax(0,1fr)}.op-grid>div:first-child{max-width:min(520px,calc(100dvh - 300px));min-width:240px;width:100%;margin:0 auto}}
 /* responsive */
 @media(max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.vw,.tr{grid-template-columns:minmax(0,1fr)}.vw>div:first-child,.tr>div:first-child{max-width:560px;width:100%;margin:0 auto}.gr{grid-template-columns:4px 56px minmax(0,1.4fr) minmax(0,1fr) 70px 90px}.gr .tc{display:none}}
