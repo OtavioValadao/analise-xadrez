@@ -32,6 +32,7 @@ const FASES=[['abe','o','Abertura'],['mei','m','Meio-jogo'],['fin','e','Final']]
 const has=(p,...t)=>(p.o.tags||[]).some(x=>t.includes(x));
 const mo=p=>{if(!p._mo){try{p._mo=LAL.motifs(p.o.fen,p.o.bu)||[]}catch(e){p._mo=[]}}return p._mo};
 const hm=(p,...t)=>mo(p).some(x=>t.includes(x));
+const stU=p=>{if(p._su===undefined){p._su=p.o.u&&LAL.structMove?LAL.structMove(p.o.fen,p.o.u):null}return p._su};
 const fz=p=>{if(p._f===undefined){try{p._f=LAL.features(p.o.fen,p.o.bu)}catch(e){p._f=null}}return p._f};
 const C=[
  {id:'abe_desenv',f:'abe',tema:'Princípios',n:'Desenvolver as peças',lv:[0,1],pre:[],
@@ -90,6 +91,27 @@ const C=[
   txt:'Com vantagem, simplifique: troque peças, elimine o contra-jogo e evite riscos desnecessários.',
   gain:'Mais vitórias nas partidas em que você já estava ganhando.',
   areas:['cnv'],tags:['vitoria_escapou'],m:p=>p.o.ph!=='o'&&p.o.kind!=='chance'&&(p.wb!=null?p.wb>=75:false)},
+ /* etapa 4: estrutura de peões e colunas. O reconhecimento é por regra (js/struct.js); o melhor lance é o do Stockfish. */
+ {id:'mei_passado',f:'mei',tema:'Estrutura',n:'Peões passados',lv:[0,2],pre:[],
+  txt:'Um peão passado não tem peões adversários à frente, nem na coluna dele nem nas vizinhas. O seu deve avançar com apoio das peças; o do adversário deve ser bloqueado por uma peça na casa da frente.',
+  gain:'Peões passados decidem muitos finais e prendem as peças do adversário ainda no meio-jogo.',
+  areas:['mei','fin','cnv'],tags:[],m:p=>p.o.ph!=='o'&&hm(p,'passado')},
+ {id:'mei_fraquezas',f:'mei',tema:'Estrutura',n:'Não criar fraquezas nos peões',lv:[0,2],pre:[],
+  txt:'Peões não andam para trás. Um peão isolado (sem peões nas colunas vizinhas) ou dobrado (dois na mesma coluna) só pode ser defendido por peças. Antes de trocar ou avançar um peão, veja como a sua estrutura fica.',
+  gain:'Menos alvos fixos para o adversário atacar no resto da partida.',
+  areas:['mei'],tags:[],m:p=>p.src==='erro'&&!!p.o.u&&(p.o.drop||0)>=10&&!!(stU(p)&&stU(p).weak)&&!(fz(p)&&fz(p).st&&fz(p).st.weak)},
+ {id:'mei_colunas',f:'mei',tema:'Estrutura',n:'Torres nas colunas abertas',lv:[1,2],pre:['mei_ameacas'],
+  txt:'A torre precisa de caminho livre. Numa coluna aberta (sem peões) ou semiaberta (só com peão adversário) ela pressiona, invade as últimas fileiras e liga o jogo das duas alas.',
+  gain:'Torres ativas no meio-jogo e no final, em vez de presas atrás dos próprios peões.',
+  areas:['mei'],tags:[],m:p=>p.o.ph!=='o'&&hm(p,'coluna')},
+ {id:'mei_posto',f:'mei',tema:'Estrutura',n:'Casas fortes para o cavalo',lv:[1,2],pre:['mei_colunas'],
+  txt:'Uma casa no campo adversário que nenhum peão dele consegue atacar, defendida por um peão seu, é um posto avançado. Um cavalo ali fica estável e controla casas importantes.',
+  gain:'Peças bem colocadas sem precisar de tática: a vantagem cresce sozinha.',
+  areas:['mei'],tags:[],m:p=>hm(p,'posto')},
+ {id:'mei_isolado',f:'mei',tema:'Estrutura',n:'Peão isolado como alvo',lv:[1,2],pre:['mei_fraquezas'],
+  txt:'Contra um peão isolado: bloqueie a casa da frente dele com uma peça e ataque-o com várias. Sem peões vizinhos, ele só pode ser defendido por peças, que ficam presas à defesa.',
+  gain:'Um plano claro em posições que parecem calmas.',
+  areas:['mei'],tags:[],m:p=>hm(p,'isolado')},
  {id:'fin_mates',f:'fin',tema:'Fundamentos',n:'Mates básicos',lv:[0,1],pre:[],
   txt:'Dama e rei, torre e rei, duas torres: técnicas curtas que todo jogador precisa fazer sem pensar.',
   gain:'Nunca mais empatar ou perder no relógio com material de sobra.',
@@ -102,6 +124,14 @@ const C=[
   txt:'As duas posições de torre mais importantes: como ganhar com o peão quase promovido (Lucena) e como defender (Philidor).',
   gain:'Finais de torre são os mais comuns; estas duas posições resolvem boa parte deles.',
   areas:['fin'],tags:[],lessons:['r1','r2']},
+ {id:'fin_corrida',f:'fin',tema:'Finais de peões',n:'Regra do quadrado e peão afastado',lv:[0,2],pre:['fin_peoes'],
+  txt:'Para saber se o rei alcança um peão passado sem calcular lance a lance, imagine o quadrado entre o peão e a casa de promoção. E um peão passado afastado atrai o rei adversário para longe, deixando os outros peões dele sem defesa.',
+  gain:'Decidir rápido se uma troca para final de peões ganha ou perde.',
+  areas:['fin'],tags:[],lessons:['c1','c2']},
+ {id:'fin_menores',f:'fin',tema:'Peças menores',n:'Bispo e peão de torre',lv:[1,2],pre:['fin_peoes'],
+  txt:'Com bispo e peão da coluna da torre, tudo depende da cor do bispo. Se ele controla a casa de promoção, o peão promove; se não controla, o rei defensor no canto garante o empate, mesmo com uma peça a menos.',
+  gain:'Saber quando a vantagem de material basta e quando o final é empate.',
+  areas:['fin','cnv'],tags:[],lessons:['b1','b2']},
  {id:'fin_tecnica',f:'fin',tema:'Técnica',n:'Decisões no final',lv:[1,2],pre:['fin_peoes'],
   txt:'No final, o rei é uma peça de ataque, peões passados valem muito e cada tempo conta. Estas posições vêm dos finais das suas partidas.',
   gain:'Menos meio pontos perdidos depois de uma boa partida.',
@@ -324,7 +354,7 @@ function trilha(){
  if(S.ui.concept&&CBY.has(S.ui.concept))return conceptView(S.ui.concept);
  const R=recommend();
  return recCard(R,{empty:true})+`<h3 style="margin:18px 0 10px">Por fase da partida</h3>${phaseCards(R.phases)}<h3 style="margin:18px 0 10px">Trilha de conceitos</h3><div class="grid g3">${conceptList()}</div>
- <p class="sm faint" style="margin-top:10px">Variantes de abertura: Análise › Repertório. Partidas de referência: Treino › Mestres. Estruturas de peões e mais finais teóricos ainda não fazem parte da trilha.</p>`;
+ <p class="sm faint" style="margin-top:10px">Variantes de abertura: Análise › Repertório. Partidas de referência: Treino › Mestres. Os temas de estrutura (peões passados, colunas, casas fortes, peão isolado) são reconhecidos por regras do Lance a Lance; o melhor lance continua sendo o do Stockfish.</p>`;
 }
 /* diagnóstico inicial: poucas posições de uma fase, quando faltam dados */
 function placement(k){

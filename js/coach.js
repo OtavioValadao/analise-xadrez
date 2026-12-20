@@ -63,14 +63,17 @@ function features(fen,u){
  if(F.cap){const A=attackers(G1,tr,tf,op);F.freeCap=!A.length||V[F.cap]>V[m.piece]}
  /* estrutura de peões */
  if(m.piece==='p'&&F.cap){let n=0;for(let r=0;r<8;r++){const p=G1[r][tf];if(p&&p.c===me&&p.t==='p')n++}F.doubled=n>=2}
+ /* efeito na estrutura de peões e nas colunas (js/struct.js) */
+ F.st=LAL.structOf?LAL.structOf(fen,ch.fen(),m):null;
  /* ameaça de mate depois do lance */
  if(!F.mate&&!F.check){try{const c2=new Chess(nullFen(ch.fen()));if(!c2.in_check())for(const x of c2.moves({verbose:true})){const c3=new Chess(c2.fen());c3.move(x);if(c3.in_checkmate()){F.mateThreat=true;break}}}catch(e){}}
  return F;
 }
 function motifs(fen,u){const F=features(fen,u);if(!F)return[];const L=[];
  if(F.mate)L.push('mate');if(F.fork)L.push('garfo');if(F.pin)L.push('cravada');if(F.disc)L.push('descoberto');if(F.cap&&F.freeCap)L.push('peca_solta');if(F.mateThreat)L.push('ameaca_mate');if(F.promo)L.push('promocao');if(F.saves)L.push('defesa');if(F.castle)L.push('roque');if(F.develop)L.push('desenvolvimento');
+ const s=F.st;if(s){if(s.pushPassed||s.newPassed||s.stopsPassed)L.push('passado');if(s.rookOpen)L.push('coluna');if(s.outpost)L.push('posto');if(s.isoTarget)L.push('isolado')}
  return L}
-const MOTIF={mate:'Xeque-mate',garfo:'Garfo',cravada:'Cravada',descoberto:'Ataque descoberto',peca_solta:'Peça indefesa',ameaca_mate:'Ameaça de mate',promocao:'Promoção',defesa:'Defesa de peça',roque:'Roque',desenvolvimento:'Desenvolvimento'};
+const MOTIF={mate:'Xeque-mate',garfo:'Garfo',cravada:'Cravada',descoberto:'Ataque descoberto',peca_solta:'Peça indefesa',ameaca_mate:'Ameaça de mate',promocao:'Promoção',defesa:'Defesa de peça',roque:'Roque',desenvolvimento:'Desenvolvimento',passado:'Peão passado',coluna:'Coluna aberta',posto:'Posto avançado',isolado:'Peão isolado'};
 
 /* ================= frases ================= */
 const where=(F,me)=>{const [r]=rf(F.m.to);const rel=me==='w'?8-r:r+1;
@@ -98,6 +101,7 @@ function idea(F,me,level){/* a intenção do melhor lance, em linguagem de trein
  if(F.saves==='fugiu')return `${art(t,true)} estava sendo atacad${FEM[t]?'a':'o'}; o certo era tirá-l${FEM[t]?'a':'o'} do ataque para uma casa segura.`;
  if(F.saves)return `Era preciso proteger ${art(F.saves.t)}, que estava sem defesa suficiente.`;
  if(F.promo)return `O peão podia avançar e virar ${art(F.promo)}.`;
+ {const si=LAL.structIdea?LAL.structIdea(F):'';if(si)return si}
  if(F.develop)return `Desenvolva ${pc} ${where(F,me)}. Ele passa a controlar casas importantes e ajuda a preparar o roque.`.replace('Ele',FEM[t]?'Ela':'Ele');
  if(F.check)return `Um xeque com ${pc} força a resposta do adversário e mantém a iniciativa.`;
  if(F.cap)return `Capturar ${art(F.cap)} com ${pc} era a forma mais precisa de manter a vantagem.`;
@@ -130,6 +134,7 @@ function explainMove(o){
    else X.why=o.drop>=20?'Não perde material de imediato, mas a posição piora bastante: o adversário ganha atividade e as suas peças ficam mal colocadas.':'A posição piora um pouco: havia uma forma mais precisa de continuar.';}
   if(Fp.selfHang&&!X.why.includes('captura'))X.why+=` ${art(Fp.t,true)} ficou numa casa onde pode ser capturad${FEM[Fp.t]?'a':'o'}.`;
   if(Fp.doubled)X.why+=' Além disso, a captura deixou peões dobrados.';
+  else if(LAL.structWeakText&&!(Fb&&Fb.st&&Fb.st.weak))X.why+=LAL.structWeakText(Fp);
   if(Fp.earlyQueen&&o.ph==='o')X.why+=' Sair com a dama tão cedo costuma custar tempo de desenvolvimento.';}
  if(o.kind==='chance'){X.kind='Erro do adversário para aproveitar';if(o.found){X.what='Na partida, você encontrou esta resposta. Aqui o objetivo é reconhecer a ideia de novo.';X.why=''}else if(X.what)X.what='Na partida: '+X.what[0].toLowerCase()+X.what.slice(1)}
  if(o.kind==='ideia'){X.kind='Princípio de abertura';if(X.what)X.what='Na partida: '+X.what[0].toLowerCase()+X.what.slice(1)}
@@ -159,12 +164,13 @@ function posText(fen,e,me){
  const G=grid(fen);const t=fen.split(' ')[1];const H=hanging(G,t),Ho=hanging(G,t==='w'?'b':'w');
  let extra='';if(H.length)extra+=` Cuidado: ${art(H[0].t)} d${t==='w'?'as brancas':'as pretas'} está ${H[0].free?'sem defesa':'mal defendid'+(FEM[H[0].t]?'a':'o')}.`;if(Ho.length)extra+=` ${art(Ho[0].t,true)} d${t==='w'?'as pretas':'as brancas'} pode ser atacad${FEM[Ho[0].t]?'a':'o'}.`;
  const best=e.best?features(fen,e.best):null;
- return `<div class="ex"><div class="ex-r"><b>Avaliação</b><span>${esc(h+extra)}</span></div>${best&&!ch.game_over()?`<div class="ex-r"><b>Sugestão</b><span>${esc(idea(best,t,lvl()))}</span></div>`:''}<details class="tech"><summary>Detalhes técnicos</summary><p>${e.mate!=null?'Mate em '+Math.abs(e.mate):'Avaliação '+((e.cp||0)*sg>0?'+':'')+fmt((e.cp||0)*sg/100,2)}${e.best?' · lance sugerido '+esc(LAL.uciSan(fen,e.best)||e.best):''}</p></details></div>`;
+ const sl=LAL.structText?LAL.structText(fen,me||t).slice(0,3):[];const stx=sl.length?sl.join('; ').replace(/^./,c=>c.toUpperCase())+'.':'';
+ return `<div class="ex"><div class="ex-r"><b>Avaliação</b><span>${esc(h+extra)}</span></div>${stx?`<div class="ex-r"><b>Estrutura</b><span>${esc(stx)}</span></div>`:''}${best&&!ch.game_over()?`<div class="ex-r"><b>Sugestão</b><span>${esc(idea(best,t,lvl()))}</span></div>`:''}<details class="tech"><summary>Detalhes técnicos</summary><p>${e.mate!=null?'Mate em '+Math.abs(e.mate):'Avaliação '+((e.cp||0)*sg>0?'+':'')+fmt((e.cp||0)*sg/100,2)}${e.best?' · lance sugerido '+esc(LAL.uciSan(fen,e.best)||e.best):''}</p></details></div>`;
 }
 /* dicas progressivas sem coordenadas (as casas são destacadas no tabuleiro) */
 function hint(o,level){
  const F=o.bu?features(o.fen,o.bu):null;if(!F)return 'Olhe as ameaças dos dois lados.';
- if(level===1){if(o.n)return o.n===1?'Existe xeque-mate em um lance.':`Existe mate forçado em ${o.n} lances. Comece pelos xeques.`;if(F.fork)return 'Procure um lance que ataque duas peças ao mesmo tempo.';if(F.pin)return 'Procure uma peça adversária que não pode sair do lugar sem expor outra mais valiosa.';if(F.disc)return 'Às vezes mover uma peça libera o caminho de outra. Procure um ataque descoberto.';if(F.cap&&F.freeCap)return 'Há uma peça adversária sem proteção suficiente.';if(F.saves)return 'Uma das suas peças está em perigo. Cuide dela primeiro.';if(F.check)return 'Comece pelos xeques.';if(F.castle)return 'Pense na segurança do seu rei.';if(F.develop)return 'Ainda há peças que não entraram no jogo.';const t=(o.tags||[])[0];return t?TAGS[t].q:'Quais são as ameaças dos dois lados?'}
+ if(level===1){if(o.n)return o.n===1?'Existe xeque-mate em um lance.':`Existe mate forçado em ${o.n} lances. Comece pelos xeques.`;if(F.fork)return 'Procure um lance que ataque duas peças ao mesmo tempo.';if(F.pin)return 'Procure uma peça adversária que não pode sair do lugar sem expor outra mais valiosa.';if(F.disc)return 'Às vezes mover uma peça libera o caminho de outra. Procure um ataque descoberto.';if(F.cap&&F.freeCap)return 'Há uma peça adversária sem proteção suficiente.';if(F.saves)return 'Uma das suas peças está em perigo. Cuide dela primeiro.';if(F.check)return 'Comece pelos xeques.';if(F.castle)return 'Pense na segurança do seu rei.';if(F.develop)return 'Ainda há peças que não entraram no jogo.';if(F.st){if(F.st.stopsPassed)return 'Há um peão passado adversário avançando. O que pode pará-lo?';if(F.st.pushPassed)return 'Você tem um peão passado. Ele pode avançar?';if(F.st.rookOpen)return 'Procure uma coluna sem peões para a sua torre.';if(F.st.outpost)return 'Procure uma casa forte para o cavalo, onde nenhum peão adversário possa expulsá-lo.'}const t=(o.tags||[])[0];return t?TAGS[t].q:'Quais são as ameaças dos dois lados?'}
  if(level===2)return `Pense num lance com ${FEM[F.t]?'a':'o'} ${sua(F.t)}. A casa de onde ${FEM[F.t]?'ela':'ele'} sai está destacada.`;
  return idea(F,o.fen.split(' ')[1],lvl())+' A casa de destino está destacada.';
 }

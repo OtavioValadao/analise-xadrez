@@ -533,7 +533,14 @@ const TRACKS=[
   {id:'p3',n:'Ganhar a oposição',fen:'8/8/3k4/8/2K5/3P4/8/8 w - - 0 1',goal:'promote',max:20,como:['Primeiro lance: coloque o rei frente a frente com o rei adversário (oposição).','O rei vai à frente do peão; o lance de peão fica guardado como tempo de reserva.','Leve o rei à sexta fileira antes de avançar o peão.']}]},
  {id:'torres',n:'Finais de torre',d:'As duas posições que todo jogador precisa conhecer.',L:[
   {id:'r1',n:'Lucena: construir a ponte',fen:'1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1',goal:'promote',max:30,como:['Primeiro afaste o rei adversário com xeque de torre na coluna.','Leve sua torre à quarta fileira (a “ponte”).','Saia com o rei e bloqueie os xeques com a torre.']},
-  {id:'r2',n:'Philidor: defesa na terceira',fen:'3k4/8/r7/3PK3/8/8/8/7R b - - 0 1',goal:'hold',max:25,side:'b',como:['Mantenha a torre na sua terceira fileira enquanto o peão não avançar.','Quando o peão chegar à sexta, leve a torre para trás e dê xeques.','Mantenha o rei na frente do peão.']}]}
+  {id:'r2',n:'Philidor: defesa na terceira',fen:'3k4/8/r7/3PK3/8/8/8/7R b - - 0 1',goal:'hold',max:25,side:'b',como:['Mantenha a torre na sua terceira fileira enquanto o peão não avançar.','Quando o peão chegar à sexta, leve a torre para trás e dê xeques.','Mantenha o rei na frente do peão.']}]},
+ /* etapa 4: novas posições teóricas; cada FEN é conferida com o Stockfish no teste tests/structures.js */
+ {id:'corrida',n:'Corrida de peões',d:'Regra do quadrado e peão passado afastado.',L:[
+  {id:'c1',n:'Regra do quadrado',fen:'8/8/8/8/1P3k2/8/8/7K b - - 0 1',goal:'hold',max:10,side:'b',como:['Imagine um quadrado do peão até a casa de promoção: se o seu rei consegue entrar nele, alcança o peão.','Ande em diagonal na direção do peão: a diagonal aproxima o rei em duas direções ao mesmo tempo.','Alcançado o peão, capture-o. Rei contra rei é empate.']},
+  {id:'c2',n:'Peão passado afastado',fen:'8/6pp/4k3/8/P7/8/5KPP/8 w - - 0 1',goal:'promote',max:30,como:['O peão da coluna a está longe dos outros: ele atrai o rei adversário para o canto.','Avance o peão passado; enquanto o rei preto corre atrás dele, leve o seu rei para os peões da ala do rei.','Capture os peões adversários e promova um dos seus.']}]},
+ {id:'menores',n:'Bispo e peão',d:'Com peão da coluna da torre, a cor do bispo decide.',L:[
+  {id:'b1',n:'Bispo da cor certa',fen:'1k6/8/1K6/P7/8/8/8/5B2 w - - 0 1',goal:'promote',max:20,como:['O peão promove em a8, uma casa clara, e este bispo anda pelas casas claras: ele pode controlar a casa de promoção.','Avance o peão com o apoio do rei e use o bispo para tirar casas do rei preto.','Cuidado com o afogamento: com o rei preto preso no canto, deixe sempre um lance para ele.']},
+  {id:'b2',n:'Bispo da cor errada',fen:'1k6/8/1K6/P7/8/8/8/2B5 b - - 0 1',goal:'hold',max:15,side:'b',como:['Agora o bispo branco anda pelas casas escuras: ele nunca controla a8, a casa de promoção.','Leve o rei para o canto a8 e fique entre a8 e b8.','Não se afaste do canto: se o rei branco cercar o seu rei por fora, o peão promove.']}]}
 ];
 const ALL_L=TRACKS.flatMap(t=>t.L.map(l=>({...l,track:t.id})));
 LAL.TRACKS=TRACKS;LAL.ALL_L=ALL_L;
