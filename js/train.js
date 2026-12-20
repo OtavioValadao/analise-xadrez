@@ -122,7 +122,7 @@ Object.assign(LAL,{sessionInfo,dueCount});
    explicação com a consequência no tabuleiro → comparação com a melhor ideia. */
 const TR={p:null,src:null,hints:0,tries:0,done:false,res:null,checking:false,eng:null,fb:null,set:null,t0:0,wrongU:null,engFail:false,base:null,stage:'move',q:null,qTry:0,qOk:null,qMsg:null,qMiss:null,lastTry:null,ex:null,cv:null,B:null,timer:null,deadline:0,showing:false};
 function resetTrainer(){clearInterval(TR.timer);clearTimeout(TR.backT);clearTimeout(TR.cvT);Object.assign(TR,{p:null,hints:0,tries:0,done:false,res:null,checking:false,fb:null,wrongU:null,engFail:false,base:null,stage:'move',q:null,qTry:0,qOk:null,qMsg:null,ex:null,cv:null,timer:null,deadline:0,showing:false})}
-LAL.resetTrainer=resetTrainer;LAL.trainerIdle=()=>S.ui.tsub==='mestres'?!(LAL._md&&LAL._md.mode==='adiv'&&S.ui.modSel):(S.ui.tsub==='revisao'||(S.ui.tsub==='derrotas'&&!TR.set)||(S.ui.tsub==='finais'?!AC.L:!TR.p));
+LAL.resetTrainer=resetTrainer;LAL.trainerIdle=()=>S.ui.tsub==='aberturas'?false:S.ui.tsub==='mestres'?!(LAL._md&&LAL._md.mode==='adiv'&&S.ui.modSel):(S.ui.tsub==='revisao'||(S.ui.tsub==='derrotas'&&!TR.set)||(S.ui.tsub==='finais'?!AC.L:!TR.p));
 const timeLimit=p=>p.o.n?Math.min(90,25+15*p.o.n):45;
 function load(p,src){resetTrainer();TR.p=p;TR.src=src;TR.t0=Date.now();TR.q=question(p);TR.stage=TR.q?'ask':'move';if(!TR.q)startMoveStage()}
 function startMoveStage(){TR.stage='move';TR.t0=Date.now();if((S.ui.timed&&TR.src!=='derrota')||(TR.src==='sessao'&&LAL.planTimed&&LAL.planTimed(TR.p.id)))TR.deadline=Date.now()+timeLimit(TR.p)*1000}
@@ -353,7 +353,7 @@ function parseTyped(fen,txt){
 }
 
 
-function segs(){const t=S.ui.tsub;const L=[['sessao','Hoje'],['livre','Por tema'],['derrotas','Review guiado'],['revisao','Domínio'],['finais','Finais'],['mestres','Mestres']];if(TR.set&&TR.set.kind==='jogo')L.splice(1,0,['jogo',TR.set.learn?'Trilha':'Partida']);return `<div class="seg" role="tablist" aria-label="Seções do treino">${L.map(([k,n])=>`<button role="tab" data-tsub="${k}" aria-selected="${t===k}">${n}</button>`).join('')}</div>`}
+function segs(){const t=S.ui.tsub;const L=[['sessao','Hoje'],['livre','Por tema'],['derrotas','Review guiado'],['revisao','Domínio'],['finais','Finais'],['aberturas','Aberturas'],['mestres','Mestres']];if(TR.set&&TR.set.kind==='jogo')L.splice(1,0,['jogo',TR.set.learn?'Trilha':'Partida']);return `<div class="seg" role="tablist" aria-label="Seções do treino">${L.map(([k,n])=>`<button role="tab" data-tsub="${k}" aria-selected="${t===k}">${n}</button>`).join('')}</div>`}
 function streak(){const today=day(Date.now());let n=0;for(let d=new Date();;d.setDate(d.getDate()-1)){const k=day(d.getTime());if(S.log[k]?.n)n++;else if(k!==today)break;if(n>3650)break}return n}
 function setBar(G){return `<div class="sessbar" role="img" aria-label="Progresso">${G.ids.map(id=>`<i class="${id===TR.p?.id&&TR.done?(TR.res?.ok?'ok':'no'):G.res[id]===true?'ok':G.res[id]===false?'no':id===TR.p?.id?'cur':''}"></i>`).join('')}</div>`}
 function runSet(head){
@@ -372,9 +372,10 @@ function runSet(head){
 VIEWS.treino=function(){
  if(S.ui.tsub==='jogo'&&!(TR.set&&TR.set.kind==='jogo'))S.ui.tsub='sessao';
  const solving=puzzles().length&&(['sessao','livre','jogo'].includes(S.ui.tsub)||S.ui.tsub==='derrotas'&&TR.set);
- const head=`<div class="pg-h${solving||S.ui.tsub==='mestres'&&S.ui.modSel?' slim':''}"><div><h1>Treino</h1><p>${S.ui.tsub==='mestres'?'Partidas de mestres de fonte identificada, ligadas às suas aberturas e fases.':S.ui.tsub==='finais'?'Técnica de finais em trilhas progressivas, jogando contra o motor.':S.ui.tsub==='derrotas'?(TR.set?'Os momentos decisivos da partida: você responde antes de ver a solução.':'Os momentos que decidiram as suas derrotas, para resolver antes de ver a solução.'):'Posições reais dos seus erros, priorizadas pelo seu diagnóstico.'}</p></div>${segs()}</div>`;
+ const head=`<div class="pg-h${solving||S.ui.tsub==='mestres'&&S.ui.modSel||S.ui.tsub==='aberturas'&&S.ui.acaFrom&&S.ui.opSel?' slim':''}"><div><h1>Treino</h1><p>${S.ui.tsub==='aberturas'?'Academia de Aberturas: estude aberturas e defesas, com brancas ou pretas, mesmo que você nunca as tenha jogado.':S.ui.tsub==='mestres'?'Partidas de mestres de fonte identificada, ligadas às suas aberturas e fases.':S.ui.tsub==='finais'?'Técnica de finais em trilhas progressivas, jogando contra o motor.':S.ui.tsub==='derrotas'?(TR.set?'Os momentos decisivos da partida: você responde antes de ver a solução.':'Os momentos que decidiram as suas derrotas, para resolver antes de ver a solução.'):'Posições reais dos seus erros, priorizadas pelo seu diagnóstico.'}</p></div>${segs()}</div>`;
  const t=S.ui.tsub;
  if(t==='finais')return head+academy();
+ if(t==='aberturas')return head+(LAL.academyView?LAL.academyView():'');
  if(t==='mestres')return head+(LAL.modelsView?LAL.modelsView():'');
  if(t==='revisao')return head+revisao();
  const all=puzzles();
@@ -400,7 +401,7 @@ VIEWS.treino=function(){
  const why=pi?`${LAL.bubble({mood:pi.mood,text:pi.t+(pi.tip?' '+pi.tip:'')})}<a class="lnk sm" href="#plano" data-k="psub" data-sub="plano">Ver o plano da semana</a>`:'';
  return head+trainerHTML(TR.p,{why,whyShort:pi&&pi.short,n:`${s.ids.indexOf(TR.p.id)+1} de ${s.ids.length}`,bar:`<div class="sessbar" role="img" aria-label="${info.done} de ${info.total}">${info.marks}</div>`})+kpis;
 };
-AFTER.treino=()=>{if(S.ui.tsub==='finais'){drawAcademy();return}if(S.ui.tsub==='mestres'){LAL.modelSetup&&LAL.modelSetup();return}if(TR.p&&$('#tbd')){drawTrainer();if(matchMedia('(max-height:520px) and (orientation:landscape)').matches)setTimeout(()=>$('.mesa')?.scrollIntoView({block:'start'}),30);const f=$('#tmv');f&&f.addEventListener('submit',e=>{e.preventDefault();if(TR.done||TR.checking)return;const i=$('#tmvI');const u=parseTyped(TR.p.o.fen,i.value);if(!u){i.setAttribute('aria-invalid','true');LAL.toast('Lance inválido nesta posição.');return}i.value='';i.removeAttribute('aria-invalid');tryMove(u)})}};
+AFTER.treino=()=>{if(S.ui.tsub==='finais'){drawAcademy();return}if(S.ui.tsub==='aberturas'){LAL.academyAfter&&LAL.academyAfter();return}if(S.ui.tsub==='mestres'){LAL.modelSetup&&LAL.modelSetup();return}if(TR.p&&$('#tbd')){drawTrainer();if(matchMedia('(max-height:520px) and (orientation:landscape)').matches)setTimeout(()=>$('.mesa')?.scrollIntoView({block:'start'}),30);const f=$('#tmv');f&&f.addEventListener('submit',e=>{e.preventDefault();if(TR.done||TR.checking)return;const i=$('#tmvI');const u=parseTyped(TR.p.o.fen,i.value);if(!u){i.setAttribute('aria-invalid','true');LAL.toast('Lance inválido nesta posição.');return}i.value='';i.removeAttribute('aria-invalid');tryMove(u)})}};
 
 /* ================= domínio por tema ================= */
 function revisao(){
@@ -493,7 +494,7 @@ document.addEventListener('click',e=>{
  if(e.target.closest('[data-gcancel]')){TR.set=null;resetTrainer();render();return}
  const rl=e.target.closest('[data-related]');if(rl){const g=byKey.get(rl.dataset.related);if(g){const ids=relatedIds(g,rl.dataset.rtag||null);if(ids.length){startSet('jogo',g,ids,'Posições parecidas');render();window.scrollTo(0,0)}}return}
  if(S.ui.tsub==='finais'){acClick(e);return}
- if(S.ui.tsub==='mestres')return;
+ if(S.ui.tsub==='mestres'||S.ui.tsub==='aberturas')return;
  if(e.target.closest('[data-timed]')){S.ui.timed=!S.ui.timed;resetTrainer();render();return}
  if(!TR.p)return;
  const cvb=e.target.closest('[data-cv]');if(cvb&&TR.cv){TR.cv.mode=cvb.dataset.cv;TR.cv.i=1;clearTimeout(TR.cvT);drawTrainer();return}
@@ -513,7 +514,7 @@ document.addEventListener('click',e=>{
  if((t==='cvprev'||t==='cvnext')&&TR.cv){clearTimeout(TR.cvT);const L=TR.cv.lines[TR.cv.mode];TR.cv.i=Math.max(0,Math.min(L.length-1,TR.cv.i+(t==='cvnext'?1:-1)));drawTrainer();return}
 });
 document.addEventListener('keydown',e=>{
- if(S.route.v!=='treino'||!TR.p||S.ui.tsub==='finais'||S.ui.tsub==='mestres')return;
+ if(S.route.v!=='treino'||!TR.p||S.ui.tsub==='finais'||S.ui.tsub==='mestres'||S.ui.tsub==='aberturas')return;
  if(e.target.closest('input,textarea,select'))return;
  if(TR.stage==='done'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();$(`[data-tr=${e.key==='ArrowLeft'?'cvprev':'cvnext'}]`)?.click();return}
  if(TR.stage==='explore'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();$(`[data-tr=${e.key==='ArrowLeft'?'exundo':'exredo'}]`)?.click();return}

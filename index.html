@@ -659,6 +659,31 @@ details.more>summary::-webkit-details-marker{display:none}
  .moves{max-height:220px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Academia de Aberturas */
+.aca{max-width:860px}
+.aca-search{margin-bottom:12px}
+.aca-search .f{width:100%;min-height:44px;font-size:16px}
+.aca-filters{display:grid;gap:8px;margin-bottom:10px}
+.aca-filters .chips{flex-wrap:wrap}
+.chip:disabled{opacity:.45;cursor:not-allowed}
+.aca-sec{margin:0 0 22px}
+.aca-h{display:flex;align-items:center;gap:8px;font-size:19px;margin:6px 0 2px}
+.aca-g{font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 8px}
+.aca-list,.aca-lines{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.aca-card{display:grid;gap:3px;width:100%;text-align:left;padding:14px 16px;min-height:44px;cursor:pointer;border:1px solid var(--line)}
+.aca-card:hover{border-color:var(--acc)}
+.aca-card-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}
+.aca-hits{color:var(--accink)}
+.aca-side{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--sf2)}
+.aca-side .side-dot{margin-top:5px;flex:none}
+.aca-row{align-items:flex-start;min-height:48px}
+.aca-ln{display:grid;gap:2px;min-width:0}
+.aca-san{overflow-wrap:anywhere}
+.aca-tags{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;flex:none;max-width:40%}
+.aca-base{display:block;padding:0 8px 4px}
+.aca-hl>.aca-row{background:var(--acc2)}
+.aca-ideas{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}
+@media(max-width:560px){.aca-filters .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:0 2px 2px}.aca-filters .chips::-webkit-scrollbar{display:none}.aca-filters .chip{flex:none;white-space:nowrap}.aca-row{flex-direction:column;gap:6px}.aca-tags{justify-content:flex-start;max-width:none}}
 </style>
 </head>
 <body>
@@ -684,6 +709,8 @@ details.more>summary::-webkit-details-marker{display:none}
 <script src="js/plan.js"></script>
 <script src="js/learn.js"></script>
 <script src="js/openings.js"></script>
+<script src="js/opening-catalog.js"></script>
+<script src="js/academy.js"></script>
 <script src="js/models.js"></script>
 </body>
 </html>

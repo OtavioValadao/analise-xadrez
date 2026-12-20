@@ -312,7 +312,7 @@ async function importPGN(txt){const blocks=txt.replace(/\r/g,'').split(/\n\s*\n(
 /* ================= usuário ================= */
 function loadUser(K){
  const u=S.user;const g=k=>K[k+':'+u];
- S.profile=g('profile')||null;S.profAt=g('profAt')||0;S.stats=g('stats')||null;S.months=g('months')||{};S.train=g('train')||{};S.tlog=g('tlog')||[];S.tlog.forEach(e=>{if(!e.k&&e.q!=null)e.k=e.q>=5?'first':e.q>=3?'later':e.q===2?'fail':'shown'});/* histórico da v3.0 não distinguia dica de segunda tentativa */S.log=g('log')||{};S.acad=g('acad')||{};S.sess=g('sess')||null;S.lossrev=g('lossrev')||{};S.cycle=g('cycle')||null;S.learn=g('learn')||null;S.rep=g('rep')||{};S.mod=g('mod')||{};S.lastSync=g('lastSync')||0;
+ S.profile=g('profile')||null;S.profAt=g('profAt')||0;S.stats=g('stats')||null;S.months=g('months')||{};S.train=g('train')||{};S.tlog=g('tlog')||[];S.tlog.forEach(e=>{if(!e.k&&e.q!=null)e.k=e.q>=5?'first':e.q>=3?'later':e.q===2?'fail':'shown'});/* histórico da v3.0 não distinguia dica de segunda tentativa */S.log=g('log')||{};S.acad=g('acad')||{};S.sess=g('sess')||null;S.lossrev=g('lossrev')||{};S.cycle=g('cycle')||null;S.learn=g('learn')||null;S.rep=g('rep')||{};S.acab=g('acab')||{};S.mod=g('mod')||{};S.lastSync=g('lastSync')||0;
 }
 /* troca de usuário: encerra a sessão anterior (sincronização, análise e treino) antes de carregar o novo perfil */
 LAL.setUser=async function(u){

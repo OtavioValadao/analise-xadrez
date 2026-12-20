@@ -1,0 +1,136 @@
+'use strict';
+/* Lance a Lance · Academia de Aberturas (Treino › Aberturas)
+   Estuda aberturas e defesas sem precisar tê-las jogado. Reaproveita o que já existe:
+   - catálogo global: data/opening-curriculum.json + js/opening-catalog.js (igual para todos, sem dados de usuário);
+   - base de nomes e lances: data/openings.json, carregada por js/openings.js (cada linha do catálogo é ligada à
+     posição nomeada mais profunda da base, que é o que o estudo e o treino da linha usam);
+   - estudo e treino da linha: o de js/openings.js (tabuleiro, continuações, experimentar, treinar).
+   Dados por usuário (isolados pela chave ":usuário" do IndexedDB):
+   - S.acab  = {seen:{entrada:data}, f:{filtros}}  progresso e preferências da Academia (kvU 'acab');
+   - S.rep   = execuções de treino por linha (as mesmas do repertório pessoal; é o histórico de treinamento);
+   - o repertório pessoal continua sendo calculado das partidas do usuário (LAL.repertoire) e não é gravado aqui. */
+{
+const {S,esc,ico,kvU}=LAL;
+const C=window.LALCatalog;
+let CAT=null,loading=null,failed=false;
+
+/* ---------- carga ---------- */
+function load(){
+ if(CAT)return Promise.resolve(CAT);
+ if(!loading)loading=Promise.all([fetch('data/opening-curriculum.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}),LAL.openingsLoad()])
+  .then(([j])=>{CAT=C.build(j,{Chess:window.Chess});BASE.clear();failed=false;return CAT}).catch(e=>{loading=null;failed=true;throw e});
+ return loading;
+}
+function ensure(){if(!CAT&&!loading&&!failed)load().then(()=>{if(inAcademy())LAL.render()}).catch(()=>{if(inAcademy())LAL.render()})}
+const inAcademy=()=>S.route.v==='treino'&&S.ui.tsub==='aberturas';
+
+/* ---------- ligação com a base de aberturas ---------- */
+const BASE=new Map();
+/* posição nomeada mais profunda da linha (a partir do 3º lance, para não cair em “King's Pawn Game”) */
+function baseOf(l){
+ if(BASE.has(l.id))return BASE.get(l.id);
+ const DB=LAL._opdb&&LAL._opdb();let r=null;
+ if(DB&&l.u){try{const ch=new window.Chess();let best=null;l.u.forEach((u,i)=>{ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(i>=2){const b=DB.byK.get(LAL.openingKey(ch.fen()));if(b)best={line:b,exact:i===l.u.length-1}}});r=best}catch(e){r=null}}
+ BASE.set(l.id,r);return r;
+}
+const stateOf=l=>{const b=baseOf(l);return b?LAL.openingMastery(b.line).st:'novo'};
+
+/* ---------- estado por usuário ---------- */
+const ST=()=>S.acab=S.acab&&S.acab.v?S.acab:{v:1,seen:{},f:{}};
+const save=()=>kvU('acab',S.acab);
+/* ao trocar de usuário o estado de tela recomeça das preferências dele */
+function sync(){
+ if(S.ui.acaUser===S.user)return;S.ui.acaUser=S.user;const f=ST().f||{};
+ Object.assign(S.ui,{acaQ:'',acaSide:f.side||'all',acaVs:f.vs||'all',acaCat:f.cat||'all',acaKind:f.kind||'all',acaEntry:null,acaHl:null});
+ if(S.ui.acaFrom){S.ui.acaFrom=false;S.ui.opSel=null}
+}
+const filt=()=>({q:S.ui.acaQ||'',side:S.ui.acaSide||'all',vs:S.ui.acaVs||'all',cat:S.ui.acaCat||'all'});
+function remember(){const a=ST();a.f={side:S.ui.acaSide,vs:S.ui.acaVs,cat:S.ui.acaCat,kind:S.ui.acaKind};save()}
+
+/* ---------- telas ---------- */
+const fmtSan=s=>s.map((m,i)=>(i%2===0?`${i/2+1}.`:'')+m).join(' ');
+const KT={popular:'b',classica:'g',secundaria:'n'};
+const ST_TXT={novo:null,estudo:'Começando',desenv:'Em desenvolvimento',dominado:'Dominada'};
+const chip=(attr,val,label,cur,n,off)=>`<button class="chip" data-${attr}="${val}" aria-pressed="${cur===val}"${off?' disabled':''}>${label}${n!=null?` <span class="faint">${n}</span>`:''}</button>`;
+const sideTag=e=>e.side==='w'?'<span class="tag n"><span class="side-dot w"></span>Brancas</span>':`<span class="tag n"><span class="side-dot b"></span>Pretas · ${esc(C.VS[e.vs].toLowerCase())}</span>`;
+
+function progTxt(e){const p=C.progress(e,stateOf);return p.trained?`${p.n} linhas · ${p.trained} treinada${p.trained>1?'s':''}${p.dominado?` · ${p.dominado} dominada${p.dominado>1?'s':''}`:''}`:`${p.n} linhas · ainda não treinada`}
+
+function card(r){
+ const e=r.entry;const seen=ST().seen[e.id];
+ const hits=r.hits.slice(0,4);
+ return `<li><button class="card aca-card" data-aca-open="${esc(e.id)}"><span class="aca-card-h"><b>${esc(e.name)}</b>${sideTag(e)}</span>
+  <span class="sm mut">${esc(e.movesText)} · ECO ${esc(e.eco.join('–'))}</span>
+  <span class="sm faint">${progTxt(e)}${seen?'':' · nova para você'}</span>
+  ${hits.length?`<span class="sm aca-hits">${r.why==='nome'||r.why==='eco'||r.why==='lances'?'Também: ':''}${hits.map(h=>esc(h.line.name)).join(' · ')}${r.hits.length>hits.length?` · +${r.hits.length-hits.length}`:''}</span>`:''}</button></li>`;
+}
+
+function body(){
+ const f=filt();const res=C.search(CAT,f);const fa=C.facets(CAT,f);
+ const sideRow=`<div class="chips" role="group" aria-label="Lado que você quer estudar">${chip('aca-side','all','Todas',f.side,fa.side.all)}${chip('aca-side','w','Jogando de brancas',f.side,fa.side.w)}${chip('aca-side','b','Jogando de pretas',f.side,fa.side.b)}</div>`;
+ const vsRow=f.side!=='w'?`<div class="chips" role="group" aria-label="Tipo de defesa">${chip('aca-vs','all','Qualquer ataque',f.vs,fa.vs.all)}${Object.entries(C.VS).map(([k,n])=>chip('aca-vs',k,n,f.vs,fa.vs[k],!fa.vs[k]&&f.vs!==k)).join('')}</div>`:'';
+ const catRow=`<div class="chips" role="group" aria-label="Categoria">${chip('aca-cat','all','Todas as categorias',f.cat,fa.cat.all)}${Object.entries(C.CATS).map(([k,n])=>chip('aca-cat',k,n,f.cat,fa.cat[k],!fa.cat[k]&&f.cat!==k)).join('')}</div>`;
+ const secs=C.sections(res);
+ const list=!res.length?`<div class="card empty"><h3>Nada encontrado</h3><p>Nenhuma abertura combina com “${esc(f.q)}” e estes filtros. Tente o nome (siciliana), o código ECO (B90), os lances (e4 c5) ou limpe os filtros.</p><button class="btn" data-aca-clear>Limpar busca e filtros</button></div>`
+  :secs.map(s=>`<section class="aca-sec" aria-label="${esc(s.title)}"><h2 class="aca-h"><span class="side-dot ${s.key}"></span>${esc(s.title)}</h2><p class="sm mut" style="margin:0 0 10px">${esc(s.note)}</p>${s.groups.map(g=>`<h3 class="aca-g">${esc(g.title)}</h3><ul class="aca-list">${g.items.map(card).join('')}</ul>`).join('')}</section>`).join('');
+ return `<div class="aca-filters">${sideRow}${vsRow}${catRow}</div><p class="sm mut" id="acaN" aria-live="polite">${res.length} ${res.length===1?'abertura':'aberturas'}${f.q?` para “${esc(f.q)}”`:''}</p>${list}`;
+}
+function home(){
+ return `<div class="aca"><div class="aca-search"><label class="lb" for="acaQ">Buscar abertura, defesa, código ECO ou lances</label><input class="f" id="acaQ" type="search" value="${esc(S.ui.acaQ||'')}" placeholder="ex.: siciliana, B90, e4 c5" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"></div>
+ <div id="acaBody">${body()}</div>
+ <p class="sm faint" style="margin-top:14px">O catálogo é o mesmo para todos e não depende das suas partidas. Seu progresso fica salvo só neste usuário, neste aparelho. Nomes e lances conferidos com a <a href="${esc((LAL.openingsMeta()||{}).url||'#')}" target="_blank" rel="noopener">base de aberturas do Lichess</a> (CC0).</p></div>`;
+}
+
+function lineRow(e,l){
+ const b=baseOf(l);const st=b?LAL.openingMastery(b.line).st:'novo';const hl=S.ui.acaHl===l.id;
+ const main=`<span class="aca-ln"><b>${esc(l.name)}</b><span class="sm mut aca-san">${esc(fmtSan(l.sans))}</span>${l.note?`<span class="sm faint">${esc(l.note)}</span>`:''}</span>
+  <span class="aca-tags"><span class="tag ${KT[l.kind]==='n'?'n':KT[l.kind]==='g'?'g':'b'}">${esc(C.KINDS[l.kind])}</span>${l.eco?`<span class="tag n">${esc(l.eco)}</span>`:''}${ST_TXT[st]?`<span class="tag ${st==='dominado'?'g':''}"${st==='dominado'?'':' style="color:var(--warn)"'}>${ST_TXT[st]}</span>`:''}</span>`;
+ return `<li style="padding-left:${Math.min(l.depth,3)*14}px" class="${hl?'aca-hl':''}">${b?`<button class="lrow aca-row" data-op="${esc(b.line.k)}" data-opc="${e.side}" data-op-from="academia" aria-label="Estudar ${esc(l.name)}">${main}</button>`:`<div class="lrow aca-row" aria-disabled="true">${main}</div>`}${b&&!b.exact?`<span class="sm faint aca-base">Estuda até: ${esc(b.line.n)}</span>`:''}</li>`;
+}
+function entryView(e){
+ const a=ST();if(!a.seen[e.id]){a.seen[e.id]=Date.now();save()}
+ const L=C.entryLines(e,S.ui.acaKind);const kinds=['all',...Object.keys(C.KINDS)];
+ const sec=(k,g,note)=>`<section class="aca-sec"><h3 class="aca-g">${esc(g.title)}</h3><p class="sm mut" style="margin:0 0 6px">${note}</p>${g.lines.length?`<ul class="aca-lines">${g.lines.map(l=>lineRow(e,l)).join('')}</ul>`:`<p class="sm faint">Nenhuma linha com este filtro.</p>`}</section>`;
+ const side=e.side==='w'?`<p class="aca-side w"><span class="side-dot w"></span><span><b>Você joga de brancas.</b> Aqui você aprende a jogar esta abertura e o que fazer contra as respostas das pretas.</span></p>`
+  :`<p class="aca-side b"><span class="side-dot b"></span><span><b>Você joga de pretas</b>, defendendo-se de ${e.vs==='e4'?'1.e4':e.vs==='d4'?'1.d4':'outras primeiras jogadas'}. Aqui você aprende a defesa e o que fazer contra as respostas das brancas.</span></p>`;
+ const other=e.side==='w'?`Para aprender a enfrentar esta abertura de pretas, procure a defesa correspondente em <button class="lnk sm" data-aca-goside="b">Jogando de pretas</button>.`:`Para aprender a jogar do outro lado, procure a abertura em <button class="lnk sm" data-aca-goside="w">Jogando de brancas</button>.`;
+ return `<div class="aca"><button class="lnk sm" data-aca-back>${ico('back','',14)}Academia de Aberturas</button>
+  <h2 style="margin:6px 0 2px">${esc(e.name)}</h2><p class="sm mut" style="margin:0 0 10px">${esc(e.movesText)} · ECO ${esc(e.eco.join('–'))} · ${esc({iniciante:'nível iniciante',intermediario:'nível intermediário',avancado:'nível avançado'}[e.level]||'')}</p>
+  ${side}<p style="margin:0 0 10px">${esc(e.summary)}</p>
+  <details class="sheet" open><summary><b>Ideias principais</b></summary><ul class="aca-ideas">${(e.ideas||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul></details>
+  <p class="sm mut" style="margin:10px 0">${progTxt(e)}. Toque numa linha para ver no tabuleiro, explorar e treinar.</p>
+  <div class="chips" role="group" aria-label="Tipo de linha" style="margin-bottom:12px">${kinds.map(k=>chip('aca-kind',k,k==='all'?'Todas':C.KINDS[k],S.ui.acaKind||'all')).join('')}</div>
+  ${sec('own',L.own,e.side==='w'?'Sistemas de desenvolvimento e variantes que você escolhe jogar.':'Estruturas e variantes que você escolhe jogar de pretas.')}
+  ${sec('reply',L.reply,e.side==='w'?'O que as pretas podem responder, e como você continua.':'O que as brancas podem fazer contra a sua defesa, e como você continua.')}
+  <p class="sm faint" style="margin-top:12px">${other}</p></div>`;
+}
+
+function view(){
+ sync();ensure();
+ if(failed)return `<div class="card empty"><h3>A Academia de Aberturas não carregou</h3><p>Verifique a conexão e tente de novo. Seus dados continuam salvos.</p><button class="btn pri" data-aca-retry>Tentar de novo</button></div>`;
+ if(!CAT)return `<div class="card empty"><h3>Carregando a Academia de Aberturas…</h3><p>Na primeira vez são cerca de 100 KB. Depois fica guardada para uso offline.</p></div>`;
+ if(S.ui.acaFrom&&S.ui.opSel&&LAL.openingStudy)return LAL.openingStudy(S.ui.opSel);
+ const e=S.ui.acaEntry&&CAT.byId.get(S.ui.acaEntry);
+ return e?entryView(e):home();
+}
+function after(){if(S.ui.acaFrom&&S.ui.opSel&&LAL.openingSetup)LAL.openingSetup()}
+function paint(){const el=document.getElementById('acaBody');if(el)el.innerHTML=body()}
+
+/* ---------- eventos ---------- */
+document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest('#acaQ');if(!q||!CAT)return;S.ui.acaQ=q.value;paint()});
+document.addEventListener('click',e=>{
+ if(!inAcademy())return;const t=e.target;const q=s=>t.closest(s);let b;
+ if(q('[data-aca-retry]')){failed=false;loading=null;LAL.render();return}
+ if(!CAT)return;
+ if(b=q('[data-aca-open]')){S.ui.acaEntry=b.dataset.acaOpen;S.ui.acaHl=null;LAL.render();window.scrollTo(0,0);return}
+ if(q('[data-aca-back]')){S.ui.acaEntry=null;LAL.render();return}
+ if(q('[data-aca-clear]')){Object.assign(S.ui,{acaQ:'',acaSide:'all',acaVs:'all',acaCat:'all'});remember();LAL.render();return}
+ if(b=q('[data-aca-goside]')){Object.assign(S.ui,{acaEntry:null,acaSide:b.dataset.acaGoside,acaVs:'all',acaCat:'all',acaQ:''});remember();LAL.render();window.scrollTo(0,0);return}
+ if(b=q('[data-aca-side]')){S.ui.acaSide=b.dataset.acaSide;if(S.ui.acaSide==='w')S.ui.acaVs='all';remember();paint();return}
+ if(b=q('[data-aca-vs]')){S.ui.acaVs=b.dataset.acaVs;remember();paint();return}
+ if(b=q('[data-aca-cat]')){S.ui.acaCat=b.dataset.acaCat;remember();paint();return}
+ if(b=q('[data-aca-kind]')){S.ui.acaKind=b.dataset.acaKind;remember();LAL.render();return}
+});
+
+Object.assign(LAL,{academyView:view,academyAfter:after,academyLoad:load,academyReady:()=>!!CAT,_aca:{cat:()=>CAT,baseOf,stateOf}});
+}

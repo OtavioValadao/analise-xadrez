@@ -12,6 +12,8 @@ const {S,esc,fmt,ico,analysed,myGames,parseGame,wpW,MIN,kvU,day,mean,score,fdate
 const posKey=fen=>fen.split(' ').slice(0,4).join(' ');
 function h32(s,seed){let h=seed>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h}
 const hkey=fen=>{const k=posKey(fen);return h32(k,2166136261).toString(36)+'.'+h32(k,0x9747b28c).toString(36)};
+/* cor de quem estuda a linha: na Academia de Aberturas vem da entrada do catálogo (S.ui.acaCor); no repertório, da aba escolhida */
+const myc=()=>S.ui.acaFrom?(S.ui.acaCor||'w'):(S.ui.repCor||'w');
 
 /* ---------- base ---------- */
 let DB=null,loading=null,failed=false;
@@ -78,6 +80,7 @@ const evT=v=>v==null?'–':(v>0?'+':'')+fmt(v/100,2);
 const src=()=>DB?`<p class="sm faint" style="margin-top:10px">Nomes e lances das aberturas: <a href="${esc(DB.meta.url)}" target="_blank" rel="noopener">base de aberturas do Lichess</a> (${esc(DB.meta.license)}, ${DB.meta.count} linhas, coletada em ${esc(DB.meta.fetched)}). Avaliações: Stockfish. A variante é reconhecida pela posição alcançada, inclusive por transposição.</p>`:'';
 function view(){
  if(!DB){ensure();return failed?null:`<div class="card empty"><h3>Carregando a base de aberturas…</h3><p>Na primeira vez, cerca de 100 KB. Depois fica guardada para uso offline.</p></div>`}
+ if(S.ui.acaFrom){S.ui.acaFrom=false;S.ui.opSel=null}/* estudo aberto pela Academia não vaza para o repertório */
  if(S.ui.opSel)return study(S.ui.opSel);
  const c=S.ui.repCor||'w';const R=repertoire(c);const G=myGames();
  const head=`<div class="chips" style="margin-bottom:14px"><button class="chip" data-rep="w" aria-pressed="${c==='w'}"><span class="side-dot w"></span>Com brancas · ${G.filter(g=>g.me==='w').length}</button><button class="chip" data-rep="b" aria-pressed="${c==='b'}"><span class="side-dot b"></span>Com pretas · ${G.filter(g=>g.me==='b').length}</button></div>`;
@@ -91,12 +94,12 @@ function view(){
 function findLine(k){return DB&&DB.byK.get(k)}
 function study(k){
  const l=findLine(k);if(!l){S.ui.opSel=null;return view()}
- const c=S.ui.repCor||'w';const R=repertoire(c);const row=R.rows.find(r=>r.name===l.n);const D=depthFor();
+ const c=myc();const R=repertoire(c);const row=R.rows.find(r=>r.name===l.n);const D=depthFor();
  const G=row?row.G:[];const M=mastery(l);const K=kids(l).slice(0,D.alts);
  const chain=[];for(let x=l;x;x=x.parent!=null?DB.lines[x.parent]:null)chain.unshift(x);
  const devs=row?row.devs.filter(x=>x.line===l).slice(0,8):[];const other=row?row.n-(row.LC.get(l)||0):0;
  const exIds=examples(G);
- return `<div class="op-study"><button class="lnk sm" data-op-back>${ico('back','',14)}Repertório</button>
+ return `<div class="op-study"><button class="lnk sm" data-op-back>${ico('back','',14)}${S.ui.acaFrom?'Academia de Aberturas':'Repertório'}</button>
   <h2 style="margin:6px 0 2px">${esc(l.n)}</h2><p class="sm mut" style="margin:0 0 12px">${esc(l.e)} · ${Math.ceil(l.u.length/2)} lances na base${row?` · ${row.n} ${row.n>1?'partidas suas':'partida sua'} com ${c==='w'?'brancas':'pretas'}, ${fmt(row.sc)}% dos pontos${row.opp?`, adversários com média ${fmt(row.opp)}`:''}`:''} · ${tagSt(M.st)}</p>
   <div class="op-grid"><div><div class="bstage" id="opbs"><div id="opbd"></div></div><div class="mesa-ctl" id="opctl"></div></div>
   <div class="op-side"><div id="opq" aria-live="polite"></div>
@@ -128,7 +131,7 @@ const OP={l:null,i:0,mode:'ver',B:null,miss:0,clean:true,msg:null,ex:null,eng:nu
 function setup(){
  const k=S.ui.opSel;const l=findLine(k);if(!l||!$('#opbd'))return;
  if(OP.l!==l)Object.assign(OP,{l,i:0,mode:'ver',miss:0,clean:true,msg:null,ex:null});
- const me=S.ui.repCor||'w';
+ const me=myc();
  OP.B=new LAL.Board($('#opbd'),{interactive:true,flip:me==='b',label:'Tabuleiro da linha de abertura',onMove:u=>onMove(u),onSwipe:d=>{if(OP.mode==='ver'){OP.i=Math.max(0,Math.min(lineLen(),OP.i+(d==='next'?1:-1)));draw()}}});
  draw();
 }
@@ -136,7 +139,7 @@ const $=s=>document.querySelector(s);
 const lineLen=()=>Math.min(OP.l.u.length,depthFor().plies);
 function fenAt(n){const ch=new Chess();for(let j=0;j<n;j++){const u=OP.l.u[j];ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined})}return ch}
 function draw(){
- const l=OP.l;if(!l||!$('#opbd'))return;const me=S.ui.repCor||'w';const N=lineLen();
+ const l=OP.l;if(!l||!$('#opbd'))return;const me=myc();const N=lineLen();
  const mv=$('#opmv');if(mv){const ch=new Chess();mv.innerHTML=l.u.slice(0,N).map((u,j)=>{const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return `${j%2===0?`<span class="no">${j/2+1}.</span>`:''}<button class="${j===OP.i-1&&OP.mode==='ver'?'on':''}" data-op-ply="${j+1}">${esc(m.san)}</button>`}).join(' ')+(l.u.length>N?(x=>` <span class="sm faint">(${x?`+${x} ${x>1?'lances':'lance'}`:'+1 resposta'} para níveis mais altos)</span>`)(Math.ceil(l.u.length/2)-Math.ceil(N/2)):'')}
  const ctl=$('#opctl'),q=$('#opq');
  if(OP.mode==='explorar'){const X=OP.ex;const f=X.i?X.line[X.i-1].fen:X.f0;const lm=X.i?X.line[X.i-1].u:null;
@@ -171,9 +174,11 @@ function onMove(u){
  draw();setTimeout(()=>{if(OP.mode==='treino'&&OP.bad===u){OP.bad=null;draw()}},900);
 }
 document.addEventListener('click',e=>{
- const o=e.target.closest('[data-op]');if(o){if(o.dataset.opc)S.ui.repCor=o.dataset.opc;S.ui.opSel=o.dataset.op;OP.l=null;if(S.route.v!=='analise'){S.ui.sub='aberturas';LAL.go('analise')}else{LAL.render();window.scrollTo(0,0)}return}
+ const o=e.target.closest('[data-op]');if(o&&(o.dataset.opFrom==='academia'||S.ui.acaFrom&&S.route.v==='treino')){/* Academia de Aberturas: abre o estudo dentro do Treino, sem mexer na aba de repertório */
+  S.ui.acaFrom=true;S.ui.acaCor=o.dataset.opc?(o.dataset.opc==='b'?'b':'w'):(S.ui.acaCor||'w');S.ui.opSel=o.dataset.op;OP.l=null;S.ui.tsub='aberturas';if(S.route.v!=='treino')LAL.go('treino');else{LAL.render();window.scrollTo(0,0)}return}
+ if(o){if(S.ui.acaFrom){S.ui.acaFrom=false}if(o.dataset.opc)S.ui.repCor=o.dataset.opc;S.ui.opSel=o.dataset.op;OP.l=null;if(S.route.v!=='analise'){S.ui.sub='aberturas';LAL.go('analise')}else{LAL.render();window.scrollTo(0,0)}return}
  if(e.target.closest('[data-op-retry]')){failed=false;load().then(()=>LAL.render()).catch(()=>{LAL.toast&&LAL.toast('A base de aberturas não carregou. Verifique a conexão.')});return}
- if(e.target.closest('[data-op-back]')){S.ui.opSel=null;LAL.render();return}
+ if(e.target.closest('[data-op-back]')){S.ui.opSel=null;S.ui.acaFrom=false;LAL.render();return}
  const pl=e.target.closest('[data-op-ply]');if(pl){OP.mode='ver';OP.i=+pl.dataset.opPly;draw();return}
  const nv=e.target.closest('[data-op-nav]');if(nv){const t=nv.dataset.opNav,N=lineLen();OP.i=t==='first'?0:t==='prev'?Math.max(0,OP.i-1):Math.min(N,OP.i+1);draw();return}
  const md=e.target.closest('[data-op-mode]');if(md){const m=md.dataset.opMode;
@@ -181,10 +186,10 @@ document.addEventListener('click',e=>{
   else if(m==='explorar'){OP.back={mode:OP.mode,i:OP.i};OP.ex={f0:fenAt(Math.min(OP.i,lineLen())).fen(),line:[],i:0};OP.mode='explorar'}
   else OP.mode='ver';draw();return}
  const x=e.target.closest('[data-op-x]');if(x&&OP.ex){const t=x.dataset.opX;if(t==='undo')OP.ex.i=Math.max(0,OP.ex.i-1);else if(t==='redo')OP.ex.i=Math.min(OP.ex.line.length,OP.ex.i+1);else{const b=OP.back||{mode:'ver',i:0};OP.mode=b.mode;OP.i=b.i;OP.ex=null;clearTimeout(OP.et);try{OP.eng&&OP.eng.kill&&OP.eng.kill()}catch(err){}OP.eng=null}draw();return}
- const ex=e.target.closest('[data-op-ex]');if(ex){const l=findLine(ex.dataset.opEx);const R=repertoire(S.ui.repCor||'w');const row=R.rows.find(r=>r.name===l.n);const ids=examples(row?row.G:[]);if(ids.length){LAL.startConceptSet('abe_repert',ids,'Abertura · '+(l.n.split(':')[0]));LAL.go('treino')}return}
+ const ex=e.target.closest('[data-op-ex]');if(ex){const l=findLine(ex.dataset.opEx);const R=repertoire(myc());const row=R.rows.find(r=>r.name===l.n);const ids=examples(row?row.G:[]);if(ids.length){LAL.startConceptSet('abe_repert',ids,'Abertura · '+(l.n.split(':')[0]));LAL.go('treino')}return}
 });
 
 /* repertório mais frequente: usado pela trilha */
 function topLine(c){if(!DB)return null;const R=repertoire(c);return R.rows[0]||null}
-Object.assign(LAL,{openingsFailed:()=>failed,openingsLoad:load,openingsReady:ready,recognizeOpening:recognize,repertoireView:view,repertoire,openingSetup:setup,openingMastery:mastery,topLine,openingsMeta:()=>DB&&DB.meta,_op:OP,_opdb:()=>DB});
+Object.assign(LAL,{openingsFailed:()=>failed,openingsLoad:load,openingsReady:ready,recognizeOpening:recognize,repertoireView:view,repertoire,openingSetup:setup,openingStudy:study,openingKey:hkey,openingMastery:mastery,topLine,openingsMeta:()=>DB&&DB.meta,_op:OP,_opdb:()=>DB});
 }

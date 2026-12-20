@@ -5,6 +5,24 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## V3.6.0: Academia de Aberturas (fase 1: estrutura)
+- **Treino › Aberturas**: catálogo global de aberturas e defesas, para estudar mesmo sem nunca ter jogado a linha e
+  sem partidas importadas. Não há nova área na navegação principal.
+- **Dois lados, sem confusão**: *Jogando de brancas* (aberturas e sistemas que você joga, com as respostas das pretas)
+  e *Jogando de pretas* (defesas contra 1.e4, contra 1.d4 e outras estruturas, com as respostas das brancas).
+  Aprender uma abertura com um lado e enfrentá-la com o outro são entradas diferentes.
+- **Busca e filtros**: nome (português ou inglês, sem acento), código ECO (exato, prefixo ou faixa), lances
+  (`e4`, `1.e4 c5`), lado, tipo de ataque e categoria; dentro de cada entrada, linhas populares ou clássicas.
+- **Coleção inicial**: Abertura Italiana, Defesa Siciliana e Defesa Índia do Rei, com variantes e subvariantes.
+  Acrescentar outras é só editar `data/opening-curriculum.json`; nenhum código muda.
+- **Reaproveitamento**: cada linha se liga à posição nomeada da base do Lichess (`data/openings.json`) e abre o estudo
+  e o treino de linha que já existiam em `js/openings.js`.
+- **Dados separados**: catálogo (`data/opening-curriculum.json`, igual para todos); repertório pessoal (calculado das
+  partidas); progresso da Academia (`acab:<usuário>`); histórico de treino de linha (`rep:<usuário>`). Nada do
+  catálogo é gravado por usuário, e o progresso de um usuário não aparece para outro.
+- Arquivos novos: `js/opening-catalog.js` (catálogo, busca e filtros, sem tela), `js/academy.js` (tela),
+  `data/opening-curriculum.json`, `tests/academy.js`.
+
 ## V3.5.1: precisão mais fiel nas derrotas
 - A precisão estimada fazia uma média simples dos lances. Depois de um erro grave, com a partida já perdida, quase
   todo lance tem queda zero e vale 100%, então a média ficava alta mesmo na derrota.

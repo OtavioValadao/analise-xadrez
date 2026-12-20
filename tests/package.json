@@ -8,6 +8,7 @@
     "sync": "node sync.js",
     "training": "node training.js",
     "ui": "node ui.js",
+    "academy": "node academy.js",
     "upgrade": "node upgrade.js"
   },
   "devDependencies": {

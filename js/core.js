@@ -53,7 +53,7 @@ const BANDS=[
 Object.assign(LAL,{API,SCHEMA,ENG_WASM,ENGINE_ID,ENGINE_NAME,VAL,PH,CLS,CLN,DRAWS,HOW,PIECE,TAGS,WT,BANDS});
 
 /* ================= estado ================= */
-const S={gen:0,user:'',profile:null,profAt:0,stats:null,games:new Map(),ana:new Map(),cfg:{months:6,limit:100,depth:14},months:{},train:{},tlog:[],log:{},acad:{},sess:null,lossrev:{},cycle:null,lastSync:0,
+const S={gen:0,user:'',profile:null,profAt:0,stats:null,games:new Map(),ana:new Map(),cfg:{months:6,limit:100,depth:14},months:{},train:{},tlog:[],log:{},acad:{},sess:null,lossrev:{},acab:{},cycle:null,lastSync:0,
  sync:{state:'idle',text:'',p:null},route:{v:'painel'},ui:{cls:null,res:'all',rit:'all',cor:'all',q:'',n:40,sub:'padroes',tsub:'sessao',psub:'trilha',tagSel:'all',tema:'todos',repCor:'w'},view:null,offline:false,fresh:new Set(),storageWarned:false};
 const byKey=new Map();
 LAL.S=S;LAL.byKey=byKey;
