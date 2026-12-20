@@ -5,6 +5,16 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## V3.7.0: Academia de Aberturas (fase 2: fundamentos e explicação pedagógica)
+
+Cada lance das linhas principais da Italiana, da Siciliana (até a Najdorf e o Ataque Inglês) e da Índia do Rei tem uma explicação **lance a lance**, em três níveis (Iniciante, Intermediário, Avançado). O nível é gravado por usuário e começa pelo nível de aberturas dele.
+
+- **Painel do lance** (Treino › Aberturas › estudo da linha): *Objetivo* sempre visível; *Ideia estratégica*, *Ameaça ou preparação*, *Riscos*, *O que o adversário pretende* e *Comparar com a resposta do adversário* ficam recolhidos para não carregar a tela. Setas extras mostram as peças adversárias atacadas.
+- **Fatos calculados** (casas controladas, peças atacadas e defensores, desenvolvimento, roque, xeque) saem do tabuleiro, não do texto, e aparecem separados do texto editorial.
+- **Reproduzir/Pausar a linha**, **Rever este lance**, avançar e voltar. Na entrada da abertura, a seção “Entenda a abertura” traz a visão geral e os planos de cada lado.
+- **Qualidade**: `data/opening-lessons.json` é gerado por `tools/build-lessons.js`; `js/opening-lessons.js` valida cada lição com o chess.js e **descarta** a que tiver lance ilegal, nível repetido ou afirmação que não confere (casa atacada, defensores, desenvolvimento, roque, xeque, captura). A chave é posição + lance, então vale para transposições e não é exibida em posição diferente. Sem lição: “A explicação pedagógica deste lance ainda não está disponível.”
+- Cobertura atual: linhas principais (40 lições). Variantes laterais mostram a explicação só nos lances que coincidem com as linhas principais.
+
 ## V3.6.0: Academia de Aberturas (fase 1: estrutura)
 - **Treino › Aberturas**: catálogo global de aberturas e defesas, para estudar mesmo sem nunca ter jogado a linha e
   sem partidas importadas. Não há nova área na navegação principal.

@@ -11,14 +11,16 @@
    - o repertório pessoal continua sendo calculado das partidas do usuário (LAL.repertoire) e não é gravado aqui. */
 {
 const {S,esc,ico,kvU}=LAL;
-const C=window.LALCatalog;
+const C=window.LALCatalog,LS=window.LALLessons;
+let LES=null;/* lições pedagógicas (opcional): se não carregarem, o painel diz “ainda não disponível” */
 let CAT=null,loading=null,failed=false;
 
 /* ---------- carga ---------- */
 function load(){
  if(CAT)return Promise.resolve(CAT);
- if(!loading)loading=Promise.all([fetch('data/opening-curriculum.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}),LAL.openingsLoad()])
-  .then(([j])=>{CAT=C.build(j,{Chess:window.Chess});BASE.clear();failed=false;return CAT}).catch(e=>{loading=null;failed=true;throw e});
+ if(!loading)loading=Promise.all([fetch('data/opening-curriculum.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}),LAL.openingsLoad(),
+   fetch('data/opening-lessons.json').then(r=>r.ok?r.json():null).catch(()=>null)])
+  .then(([j,,lj])=>{CAT=C.build(j,{Chess:window.Chess});try{LES=lj&&LS?LS.build(lj,{Chess:window.Chess}):null}catch(e){LES=null}BASE.clear();failed=false;return CAT}).catch(e=>{loading=null;failed=true;throw e});
  return loading;
 }
 function ensure(){if(!CAT&&!loading&&!failed)load().then(()=>{if(inAcademy())LAL.render()}).catch(()=>{if(inAcademy())LAL.render()})}
@@ -108,6 +110,7 @@ function entryView(e){
  return `<div class="aca"><button class="lnk sm" data-aca-back>${ico('back','',14)}Academia de Aberturas</button>
   <h2 style="margin:6px 0 2px">${esc(e.name)}</h2><p class="sm mut" style="margin:0 0 10px">${esc(entryWords(e))} · ECO ${esc(e.eco.join('–'))} · ${esc({iniciante:'nível iniciante',intermediario:'nível intermediário',avancado:'nível avançado'}[e.level]||'')}</p>
   ${side}<p style="margin:0 0 10px">${esc(e.summary)}</p>
+  ${LES&&LES.entries.get(e.id)?`<details class="sheet aca-understand" open><summary><b>Entenda a abertura</b></summary>${lvChips()}<div id="acaOv">${entryLesson(e.id)}</div></details>`:''}
   <details class="sheet" open><summary><b>Ideias principais</b></summary><ul class="aca-ideas">${(e.ideas||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul></details>
   <p class="sm mut" style="margin:10px 0">${progTxt(e)}. Toque numa linha para ver no tabuleiro, explorar e treinar.</p>
   <div class="chips" role="group" aria-label="Tipo de linha" style="margin-bottom:12px">${kinds.map(k=>chip('aca-kind',k,k==='all'?'Todas':C.KINDS[k],S.ui.acaKind||'all')).join('')}</div>
@@ -127,6 +130,80 @@ function view(){
 function after(){if(S.ui.acaFrom&&S.ui.opSel&&LAL.openingSetup)LAL.openingSetup()}
 function paint(){const el=document.getElementById('acaBody');if(el)el.innerHTML=body()}
 
+
+/* ---------- lições: explicação lance a lance ---------- */
+const lvOf=()=>{const a=ST();if(a.lv===0||a.lv===1||a.lv===2)return a.lv;try{return LAL.learnLevel().abe.lv}catch(e){return 1}};
+const LVN=['Iniciante','Intermediário','Avançado'];
+const lvChips=()=>`<div class="chips aca-lv" role="group" aria-label="Nível da explicação">${LVN.map((n,i)=>`<button class="chip" data-aca-lv="${i}" aria-pressed="${lvOf()===i}">${n}</button>`).join('')}</div>`;
+const wd=(fen,u)=>LAL.wordsU(fen,u);
+const SIDE=c=>c==='w'?'brancas':'pretas';
+const SQN={vazia:'casa livre',inimiga:'peça adversária',propria:'peça sua'};
+function fenAtPly(l,n){const ch=new window.Chess();for(let j=0;j<n;j++){const u=l.u[j];ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined})}return ch.fen()}
+const lessonAt=(l,i)=>LES&&LS?LES.find(fenAtPly(l,i-1),l.u[i-1]):null;
+/* fatos calculados da posição (separados do texto editorial) */
+function factsHTML(f){
+ const out=[];
+ if(f.castle)out.push(`Roque ${f.castle}: o rei fica mais seguro e a torre entra em jogo.`);
+ if(f.capture)out.push('Captura uma peça.');
+ if(f.check)out.push('Dá xeque.');
+ if(f.develops)out.push(`Peças menores desenvolvidas: ${f.devCount} de 4.`);
+ const n=LS.notable(f,6);
+ const en=n.filter(a=>a.kind==='inimiga'),cs=n.filter(a=>a.kind!=='inimiga');
+ if(en.length)out.push('Ataca: '+en.map(a=>`${a.sq} (${LS.PNL?LS.PNL[a.piece]||a.piece:a.piece}, ${a.defenders} defensor${a.defenders===1?'':'es'})`).join(', ')+'.');
+ if(cs.length)out.push('Controla: '+cs.map(a=>a.sq).join(', ')+'.');
+ return out.length?`<ul class="aca-facts">${out.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+}
+const OPEN=()=>S.ui.lsOpen=S.ui.lsOpen||{};
+function det(k,title,body){return `<details class="aca-det"${OPEN()[k]?' open':''}><summary data-aca-det="${k}">${esc(title)}</summary><div class="aca-det-b">${body}</div></details>`}
+const txt=t=>`<p>${esc(t)}</p>`;
+function entryLesson(id){
+ const e=LES&&LES.entries.get(id);if(!e)return '';const lv=lvOf();
+ return `<p class="aca-ov">${esc(LS.pick(e.overview,lv))}</p>`+(e.plans&&e.plans.length?`<ul class="aca-plans">${e.plans.map(p=>`<li><b>${esc(p.t)}.</b> ${esc(LS.pick(p,lv))}</li>`).join('')}</ul>`:'');
+}
+/* painel exibido no lugar do balão quando se estuda uma linha pela Academia */
+function lessonPanel(l,i,N){
+ const lv=lvOf();const play=!!(LAL._op&&LAL._op.play);
+ const ctl=`<div class="aca-ls-c"><button class="btn ghost sm" data-aca-play>${play?'Pausar':'Reproduzir a linha'}</button>${i?`<button class="btn ghost sm" data-aca-rev>Rever este lance</button>`:''}</div>`;
+ if(!i){
+  const eid=S.ui.acaEntry;const body=eid&&LES&&LES.entries.get(eid)?entryLesson(eid):`<p class="sm mut">${LES?'A explicação desta abertura ainda não está disponível.':'As explicações não carregaram. A linha continua disponível.'}</p>`;
+  return `<div class="aca-ls"><div class="aca-ls-h"><b>Posição inicial</b>${lvChips()}</div>${body}<p class="sm mut">Use as setas para avançar. Cada lance traz a sua explicação.</p>${ctl}</div>`;
+ }
+ const fen=fenAtPly(l,i-1),u=l.u[i-1];const who=new window.Chess(fen).turn();
+ const f=LS?LS.facts(window.Chess,fen,u):null;const L=lessonAt(l,i);
+ const title=`${Math.ceil(i/2)}${i%2?'.':'…'} ${wd(fen,u)} <span class="sm mut">(${SIDE(who)})</span>`;
+ let body;
+ if(L){
+  const nx=i<N?lessonAt(l,i+1):null;
+  const cmp=i<N?det('cmp','Comparar com a resposta do adversário',
+    `<p><b>A intenção deste lance:</b> ${esc(LS.pick(L.goal,lv))}</p><p><b>A resposta da linha:</b> ${esc(wd(fenAtPly(l,i),l.u[i]))}.${nx?' '+esc(LS.pick(nx.goal,lv)):' <span class="mut">A explicação desta resposta ainda não está disponível.</span>'}</p>`):'';
+  body=`<p class="aca-goal"><b>Objetivo.</b> ${esc(LS.pick(L.goal,lv))}</p>${f?factsHTML(f):''}`+
+   det('idea','Ideia estratégica',txt(LS.pick(L.idea,lv)))+(L.prep?det('prep','Ameaça ou preparação',txt(LS.pick(L.prep,lv))):'')+
+   det('risk','Riscos',txt(LS.pick(L.risk,lv)))+det('reply','O que o adversário pretende',txt(LS.pick(L.reply,lv)))+cmp;
+ }else body=`<p class="mut">A explicação pedagógica deste lance ainda não está disponível.</p>${f?factsHTML(f):''}`;
+ return `<div class="aca-ls"><div class="aca-ls-h"><b>${title}</b>${lvChips()}</div>${body}${ctl}</div>`;
+}
+/* setas extras: do lance até as peças adversárias que ele ataca (no máximo 2) */
+function lessonArrows(l,i){
+ if(!i||!LS)return [];const f=LS.facts(window.Chess,fenAtPly(l,i-1),l.u[i-1]);if(!f)return [];
+ return f.att.filter(a=>a.kind==='inimiga').slice(0,2).map(a=>[f.to+a.sq,'b']);
+}
+function stopPlay(){const O=LAL._op;if(O&&O.play){clearInterval(O.play);O.play=null}}
+function startPlay(){
+ const O=LAL._op;stopPlay();if(!O.l)return;
+ if(O.i>=LAL.openingLen())O.i=0;O.mode='ver';
+ O.play=setInterval(()=>{if(!document.getElementById('opbd')||O.mode!=='ver'){stopPlay();return}
+  if(O.i>=LAL.openingLen()){stopPlay();LAL.openingDraw();return}O.i++;LAL.openingDraw();if(O.i>=LAL.openingLen()){stopPlay();LAL.openingDraw()}},2200);LAL.openingDraw();
+}
+document.addEventListener('click',e=>{
+ const t=e.target;if(!t.closest||!inAcademy())return;const O=LAL._op;let b;
+ if(b=t.closest('[data-aca-lv]')){const a=ST();a.lv=+b.dataset.acaLv;save();if(document.getElementById('opbd')&&O.l)LAL.openingDraw();else{const ov=document.getElementById('acaOv');if(ov){ov.innerHTML=entryLesson(S.ui.acaEntry);document.querySelectorAll('[data-aca-lv]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.acaLv===lvOf())))}else LAL.render()}return}
+ if(!S.ui.acaFrom)return;
+ if(b=t.closest('[data-aca-det]')){e.preventDefault();const k=b.dataset.acaDet;OPEN()[k]=!OPEN()[k];LAL.openingDraw();return}
+ if(t.closest('[data-aca-play]')){if(O.play){stopPlay();LAL.openingDraw()}else startPlay();return}
+ if(t.closest('[data-aca-rev]')){stopPlay();const i=O.i;O.i=Math.max(0,i-1);LAL.openingDraw();setTimeout(()=>{if(O.mode==='ver'&&O.i===i-1&&document.getElementById('opbd')){O.i=i;LAL.openingDraw()}},800);return}
+ if(t.closest('[data-op-nav],[data-op-ply],[data-op-mode],[data-op-back]'))stopPlay();
+},true);
+
 /* ---------- eventos ---------- */
 document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest('#acaQ');if(!q||!CAT)return;S.ui.acaQ=q.value;paint()});
 document.addEventListener('click',e=>{
@@ -143,5 +220,5 @@ document.addEventListener('click',e=>{
  if(b=q('[data-aca-kind]')){S.ui.acaKind=b.dataset.acaKind;remember();LAL.render();return}
 });
 
-Object.assign(LAL,{academyView:view,academyAfter:after,academyLoad:load,academyReady:()=>!!CAT,_aca:{cat:()=>CAT,baseOf,stateOf}});
+Object.assign(LAL,{academyPanel:lessonPanel,academyArrows:lessonArrows,academyLessons:()=>LES,academyEntryLesson:entryLesson,academyLevelChips:lvChips,academyView:view,academyAfter:after,academyLoad:load,academyReady:()=>!!CAT,_aca:{cat:()=>CAT,baseOf,stateOf}});
 }

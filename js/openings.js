@@ -158,8 +158,9 @@ function draw(){
   return}
  /* ver a linha */
  const ch=fenAt(Math.min(OP.i,N));const lm=OP.i?OP.l.u[OP.i-1]:null;
- OP.B.set({fen:ch.fen(),last:lm?[lm.slice(0,2),lm.slice(2,4)]:[],arrows:OP.i<N?[[OP.l.u[OP.i],'b']]:[],interactive:false,badges:[]});
+ OP.B.set({fen:ch.fen(),last:lm?[lm.slice(0,2),lm.slice(2,4)]:[],arrows:(OP.i<N?[[OP.l.u[OP.i],'b']]:[]).concat(S.ui.acaFrom&&LAL.academyArrows?LAL.academyArrows(l,OP.i):[]),interactive:false,badges:[]});
  const M=mastery(l);
+ if(S.ui.acaFrom&&LAL.academyPanel)q.innerHTML=LAL.academyPanel(l,OP.i,N);else
  q.innerHTML=LAL.bubble({mood:'explica',title:OP.i?`Lance ${Math.ceil(OP.i/2)}${OP.i%2?'':'…'}`:'Posição inicial',text:OP.i===0?`Esta é a sequência da base para “${l.n}”${l.u.length>N?`, até a profundidade indicada para o seu nível`:''}. A seta mostra o próximo lance. Depois, treine jogando o seu lado.`:LAL.plyText(fenAt(OP.i-1).fen(),OP.l.u[OP.i-1],fenAt(OP.i-1).turn()===me)});
  ctl.innerHTML=`<div class="ctl-g"><button class="icon-btn" data-op-nav="first" aria-label="Início">${ico('first')}</button><button class="icon-btn" data-op-nav="prev" aria-label="Lance anterior" ${OP.i?'':'disabled'}>${ico('prev')}</button><button class="icon-btn" data-op-nav="next" aria-label="Próximo lance" ${OP.i<N?'':'disabled'}>${ico('next')}</button></div><button class="icon-btn" data-op-mode="explorar" aria-label="Experimentar uma alternativa nesta posição" title="Experimentar">${ico('target')}</button><button class="btn pri" data-op-mode="treino">${M.runs?'Treinar de novo':'Treinar a linha'}</button>`;
 }
@@ -191,5 +192,5 @@ document.addEventListener('click',e=>{
 
 /* repertório mais frequente: usado pela trilha */
 function topLine(c){if(!DB)return null;const R=repertoire(c);return R.rows[0]||null}
-Object.assign(LAL,{openingsFailed:()=>failed,openingsLoad:load,openingsReady:ready,recognizeOpening:recognize,repertoireView:view,repertoire,openingSetup:setup,openingStudy:study,openingKey:hkey,openingMastery:mastery,topLine,openingsMeta:()=>DB&&DB.meta,_op:OP,_opdb:()=>DB});
+Object.assign(LAL,{openingsFailed:()=>failed,openingsLoad:load,openingsReady:ready,recognizeOpening:recognize,repertoireView:view,repertoire,openingSetup:setup,openingStudy:study,openingDraw:draw,openingLen:()=>OP.l?lineLen():0,openingKey:hkey,openingMastery:mastery,topLine,openingsMeta:()=>DB&&DB.meta,_op:OP,_opdb:()=>DB});
 }
