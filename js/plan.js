@@ -41,6 +41,7 @@ const DRILLS={
   {k:'abe',n:'Erros da abertura',t:p=>p.o.ph==='o',q:'Nos primeiros lances, cada tempo perdido conta.'}],
  mei:[
   {k:'mei_tat',n:'Táticas do meio-jogo',t:p=>p.o.ph==='m'&&has(p,'tatica_perdida','deixou_peca','mate_perdido'),q:'No meio-jogo, a maioria das partidas se decide por uma tática.'},
+  {k:'mei_estr',n:'Estrutura de peões e colunas',t:p=>p.o.ph==='m'&&hm(p,'passado','coluna','posto','isolado'),q:'Peões passados avançam, torres buscam colunas abertas, cavalos procuram casas fortes.'},
   {k:'mei',n:'Decisões do meio-jogo',t:p=>p.o.ph==='m',q:'Qual é a sua pior peça? Melhorá-la costuma ser um bom plano.'}],
  fin:[
   {k:'fin',n:'Finais das suas partidas',t:p=>p.o.ph==='e',q:'Rei ativo, peões passados e oposição: os três pilares do final.',acad:true}]

@@ -5,6 +5,17 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## Novidades da V3.6: estruturas e finais ampliados (núcleo de aprendizado, etapa 4)
+- **Estrutura de peões e colunas**: o treinador reconhece peões passados, isolados e dobrados, colunas abertas e
+  casas fortes para o cavalo (posto avançado). A ideia do melhor lance passa a explicar a estrutura, a dica aponta o
+  tema, o seu lance é comentado quando cria peões isolados ou dobrados, e o modo explorar descreve a estrutura.
+- **Cinco temas novos na trilha** (Peões passados, Não criar fraquezas nos peões, Torres nas colunas abertas, Casas
+  fortes para o cavalo, Peão isolado como alvo), com posições das suas partidas em que o melhor lance do Stockfish
+  tem o motivo. O reconhecimento é por regra; quem diz qual lance é melhor continua sendo o motor.
+- **Quatro finais novos na academia**: Regra do quadrado, Peão passado afastado, Bispo da cor certa e Bispo da cor
+  errada. Cada posição foi conferida com o Stockfish e jogada até o fim nos testes automáticos. O progresso das
+  lições antigas continua valendo.
+
 ## V3.5.1: precisão mais fiel nas derrotas
 - A precisão estimada fazia uma média simples dos lances. Depois de um erro grave, com a partida já perdida, quase
   todo lance tem queda zero e vale 100%, então a média ficava alta mesmo na derrota.
@@ -177,15 +188,18 @@ Os dados ficam salvos no navegador (IndexedDB), separados por usuário; nada é 
   altura da janela. A acessibilidade foi verificada com axe-core (WCAG A/AA) e por inspeção dos rótulos.
 - O cabeçalho `Retry-After` só é legível se a API o expuser via CORS; quando não estiver disponível, o
   app usa a pausa padrão de 60 s depois de um 429.
-- Os motivos táticos (garfo, cravada, descoberto, peça indefesa) são detectados por regras simples sobre a
-  posição e o melhor lance; sobrecarga de peças, casas fracas e estrutura de peões ainda não são detectadas
-  automaticamente, então o plano não cria exercícios específicos desses temas.
+- Os motivos táticos (garfo, cravada, descoberto, peça indefesa) e de estrutura (peão passado, coluna aberta, posto
+  avançado, peão isolado) são detectados por regras simples sobre a posição e o melhor lance. Sobrecarga de peças,
+  maioria de peões e casas fracas em geral ainda não são detectadas.
+- O mate com dois bispos ficou fora da academia: o Stockfish do app avalia essa posição em cerca de +2,5, sem ver o
+  mate, e a lição poderia acusar “vantagem escapou” sem motivo.
 
 ## Arquivos
 - `index.html`: estrutura, estilos e peças
 - `js/core.js`: armazenamento, migração, leitura de PGN, motor, análise e sincronização
 - `js/ui.js`: componentes, navegação, painel, lista de partidas, visualizador e resumo
 - `js/coach.js`: leitura da posição (ameaças, motivos táticos), frases em linguagem humana e o mascote
+- `js/struct.js`: estrutura de peões e colunas (isolados, dobrados, passados, colunas abertas, posto avançado)
 - `js/train.js`: treinador interativo, sessão diária, domínio por tema, review guiado e academia de finais
 - `js/plan.js`: plano personalizado a partir do diagnóstico e painel de progresso
 - `js/learn.js`: núcleo de aprendizado: currículo, nível por fase, domínio por conceito e recomendação
