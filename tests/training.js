@@ -16,7 +16,8 @@ const ok=reporter('training');
  ok('plano: sessão do dia escolhida pelas áreas do diagnóstico',ss.focus?ss.cyc.includes(ss.focus)&&fShare>=.4:ss.why.length>0,JSON.stringify({focus:ss.focus,cyc:ss.cyc,f:fShare}));
  const intro=await p.textContent('.mesa-why').catch(()=>'');
  ok('plano: o treinador explica por que a área foi escolhida',/Hoje vamos trabalhar .+ porque/.test(intro)||/Domingo/.test(intro),intro.replace(/\s+/g,' ').slice(0,200));
- ok('plano: cada exercício mostra o motivo',/Foco de hoje|Do seu ciclo|Revisão programada/.test(await p.textContent('.mesa-top')));
+  /* no primeiro exercício aparece o resumo do dia: área de foco, ou revisão geral aos domingos */
+ ok('plano: cada exercício mostra o motivo',/Foco de hoje|Do seu ciclo|Revisão programada|Hoje: revisão geral/.test(await p.textContent('.mesa-top')),(await p.textContent('.mesa-top').catch(()=>'sem .mesa-top')).replace(/\s+/g,' ').slice(0,160)+' · '+JSON.stringify(await p.evaluate(()=>{const s=LAL.S.sess;const T=LAL._dbg.TR;return {why:T.p&&s.why[T.p.id],focus:s.focus}})));
 
  /* exercício: pergunta de observação tocando no tabuleiro */
  let s=await TRs(p);
