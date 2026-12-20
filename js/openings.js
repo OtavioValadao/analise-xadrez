@@ -13,6 +13,14 @@ const posKey=fen=>fen.split(' ').slice(0,4).join(' ');
 function h32(s,seed){let h=seed>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h}
 const hkey=fen=>{const k=posKey(fen);return h32(k,2166136261).toString(36)+'.'+h32(k,0x9747b28c).toString(36)};
 /* cor de quem estuda a linha: na Academia de Aberturas vem da entrada do catálogo (S.ui.acaCor); no repertório, da aba escolhida */
+/* lance por extenso, sem notação algébrica: “Cavalo de g1 para f3”. m = lance do chess.js (com piece, from, to, flags, captured, promotion, san) */
+const PN={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
+function moveWords(m){
+ if(m.flags.includes('k'))return 'Roque curto';if(m.flags.includes('q'))return 'Roque longo';
+ let t=`${PN[m.piece]} de ${m.from} ${m.captured?`captura ${m.flags.includes('e')?'en passant ':''}em`:'para'} ${m.to}`;
+ if(m.promotion)t+=` e vira ${PN[m.promotion]}`;
+ const x=/[+#]$/.exec(m.san);if(x)t+=x[0]==='#'?' (xeque-mate)':' (xeque)';return t;
+}
 const myc=()=>S.ui.acaFrom?(S.ui.acaCor||'w'):(S.ui.repCor||'w');
 
 /* ---------- base ---------- */
@@ -140,7 +148,7 @@ const lineLen=()=>Math.min(OP.l.u.length,depthFor().plies);
 function fenAt(n){const ch=new Chess();for(let j=0;j<n;j++){const u=OP.l.u[j];ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined})}return ch}
 function draw(){
  const l=OP.l;if(!l||!$('#opbd'))return;const me=myc();const N=lineLen();
- const mv=$('#opmv');if(mv){const ch=new Chess();mv.innerHTML=l.u.slice(0,N).map((u,j)=>{const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return `${j%2===0?`<span class="no">${j/2+1}.</span>`:''}<button class="${j===OP.i-1&&OP.mode==='ver'?'on':''}" data-op-ply="${j+1}">${esc(m.san)}</button>`}).join(' ')+(l.u.length>N?(x=>` <span class="sm faint">(${x?`+${x} ${x>1?'lances':'lance'}`:'+1 resposta'} para níveis mais altos)</span>`)(Math.ceil(l.u.length/2)-Math.ceil(N/2)):'')}
+ const mv=$('#opmv');if(mv){const ch=new Chess();mv.innerHTML=l.u.slice(0,N).map((u,j)=>{const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return `${j%2===0?`<span class="no">${j/2+1}.</span>`:''}<button class="${j===OP.i-1&&OP.mode==='ver'?'on':''}" data-op-ply="${j+1}" title="${esc(m.san)}">${esc(moveWords(m))}</button>`}).join(' ')+(l.u.length>N?(x=>` <span class="sm faint">(${x?`+${x} ${x>1?'lances':'lance'}`:'+1 resposta'} para níveis mais altos)</span>`)(Math.ceil(l.u.length/2)-Math.ceil(N/2)):'')}
  const ctl=$('#opctl'),q=$('#opq');
  if(OP.mode==='explorar'){const X=OP.ex;const f=X.i?X.line[X.i-1].fen:X.f0;const lm=X.i?X.line[X.i-1].u:null;
   OP.B.set({fen:f,last:lm?[lm.slice(0,2),lm.slice(2,4)]:[],arrows:[],interactive:true,color:'both',badges:[]});
@@ -191,5 +199,5 @@ document.addEventListener('click',e=>{
 
 /* repertório mais frequente: usado pela trilha */
 function topLine(c){if(!DB)return null;const R=repertoire(c);return R.rows[0]||null}
-Object.assign(LAL,{openingsFailed:()=>failed,openingsLoad:load,openingsReady:ready,recognizeOpening:recognize,repertoireView:view,repertoire,openingSetup:setup,openingStudy:study,openingKey:hkey,openingMastery:mastery,topLine,openingsMeta:()=>DB&&DB.meta,_op:OP,_opdb:()=>DB});
+Object.assign(LAL,{openingsFailed:()=>failed,openingsLoad:load,openingsReady:ready,recognizeOpening:recognize,repertoireView:view,repertoire,openingSetup:setup,openingStudy:study,moveWords,openingKey:hkey,openingMastery:mastery,topLine,openingsMeta:()=>DB&&DB.meta,_op:OP,_opdb:()=>DB});
 }

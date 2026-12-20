@@ -48,7 +48,18 @@ const filt=()=>({q:S.ui.acaQ||'',side:S.ui.acaSide||'all',vs:S.ui.acaVs||'all',c
 function remember(){const a=ST();a.f={side:S.ui.acaSide,vs:S.ui.acaVs,cat:S.ui.acaCat,kind:S.ui.acaKind};save()}
 
 /* ---------- telas ---------- */
-const fmtSan=s=>s.map((m,i)=>(i%2===0?`${i/2+1}.`:'')+m).join(' ');
+/* lances por extenso (“Peão de e2 para e4”), em vez de notação algébrica */
+const WORDS=new Map();
+function entryWords(e){
+ const k='e:'+e.id;if(WORDS.has(k))return WORDS.get(k);let r;
+ try{const ch=new window.Chess();r=e.moves.map((t,i)=>(i%2===0?`${i/2+1}. `:'')+LAL.moveWords(ch.move(t))).join(' · ')}catch(x){r=e.movesText}
+ WORDS.set(k,r);return r;
+}
+function words(l){
+ if(WORDS.has(l.id))return WORDS.get(l.id);let r;
+ try{const ch=new window.Chess();r=l.u.map((u,i)=>{const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return (i%2===0?`${i/2+1}. `:'')+LAL.moveWords(m)}).join(' · ')}catch(e){r=l.san}
+ WORDS.set(l.id,r);return r;
+}
 const KT={popular:'b',classica:'g',secundaria:'n'};
 const ST_TXT={novo:null,estudo:'Começando',desenv:'Em desenvolvimento',dominado:'Dominada'};
 const chip=(attr,val,label,cur,n,off)=>`<button class="chip" data-${attr}="${val}" aria-pressed="${cur===val}"${off?' disabled':''}>${label}${n!=null?` <span class="faint">${n}</span>`:''}</button>`;
@@ -60,7 +71,7 @@ function card(r){
  const e=r.entry;const seen=ST().seen[e.id];
  const hits=r.hits.slice(0,4);
  return `<li><button class="card aca-card" data-aca-open="${esc(e.id)}"><span class="aca-card-h"><b>${esc(e.name)}</b>${sideTag(e)}</span>
-  <span class="sm mut">${esc(e.movesText)} · ECO ${esc(e.eco.join('–'))}</span>
+  <span class="sm mut">${esc(entryWords(e))} · ECO ${esc(e.eco.join('–'))}</span>
   <span class="sm faint">${progTxt(e)}${seen?'':' · nova para você'}</span>
   ${hits.length?`<span class="sm aca-hits">${r.why==='nome'||r.why==='eco'||r.why==='lances'?'Também: ':''}${hits.map(h=>esc(h.line.name)).join(' · ')}${r.hits.length>hits.length?` · +${r.hits.length-hits.length}`:''}</span>`:''}</button></li>`;
 }
@@ -83,7 +94,7 @@ function home(){
 
 function lineRow(e,l){
  const b=baseOf(l);const st=b?LAL.openingMastery(b.line).st:'novo';const hl=S.ui.acaHl===l.id;
- const main=`<span class="aca-ln"><b>${esc(l.name)}</b><span class="sm mut aca-san">${esc(fmtSan(l.sans))}</span>${l.note?`<span class="sm faint">${esc(l.note)}</span>`:''}</span>
+ const main=`<span class="aca-ln"><b>${esc(l.name)}</b><span class="sm mut aca-san" title="${esc(l.san)}">${esc(words(l))}</span>${l.note?`<span class="sm faint">${esc(l.note)}</span>`:''}</span>
   <span class="aca-tags"><span class="tag ${KT[l.kind]==='n'?'n':KT[l.kind]==='g'?'g':'b'}">${esc(C.KINDS[l.kind])}</span>${l.eco?`<span class="tag n">${esc(l.eco)}</span>`:''}${ST_TXT[st]?`<span class="tag ${st==='dominado'?'g':''}"${st==='dominado'?'':' style="color:var(--warn)"'}>${ST_TXT[st]}</span>`:''}</span>`;
  return `<li style="padding-left:${Math.min(l.depth,3)*14}px" class="${hl?'aca-hl':''}">${b?`<button class="lrow aca-row" data-op="${esc(b.line.k)}" data-opc="${e.side}" data-op-from="academia" aria-label="Estudar ${esc(l.name)}">${main}</button>`:`<div class="lrow aca-row" aria-disabled="true">${main}</div>`}${b&&!b.exact?`<span class="sm faint aca-base">Estuda até: ${esc(b.line.n)}</span>`:''}</li>`;
 }
@@ -95,7 +106,7 @@ function entryView(e){
   :`<p class="aca-side b"><span class="side-dot b"></span><span><b>Você joga de pretas</b>, defendendo-se de ${e.vs==='e4'?'1.e4':e.vs==='d4'?'1.d4':'outras primeiras jogadas'}. Aqui você aprende a defesa e o que fazer contra as respostas das brancas.</span></p>`;
  const other=e.side==='w'?`Para aprender a enfrentar esta abertura de pretas, procure a defesa correspondente em <button class="lnk sm" data-aca-goside="b">Jogando de pretas</button>.`:`Para aprender a jogar do outro lado, procure a abertura em <button class="lnk sm" data-aca-goside="w">Jogando de brancas</button>.`;
  return `<div class="aca"><button class="lnk sm" data-aca-back>${ico('back','',14)}Academia de Aberturas</button>
-  <h2 style="margin:6px 0 2px">${esc(e.name)}</h2><p class="sm mut" style="margin:0 0 10px">${esc(e.movesText)} · ECO ${esc(e.eco.join('–'))} · ${esc({iniciante:'nível iniciante',intermediario:'nível intermediário',avancado:'nível avançado'}[e.level]||'')}</p>
+  <h2 style="margin:6px 0 2px">${esc(e.name)}</h2><p class="sm mut" style="margin:0 0 10px">${esc(entryWords(e))} · ECO ${esc(e.eco.join('–'))} · ${esc({iniciante:'nível iniciante',intermediario:'nível intermediário',avancado:'nível avançado'}[e.level]||'')}</p>
   ${side}<p style="margin:0 0 10px">${esc(e.summary)}</p>
   <details class="sheet" open><summary><b>Ideias principais</b></summary><ul class="aca-ideas">${(e.ideas||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul></details>
   <p class="sm mut" style="margin:10px 0">${progTxt(e)}. Toque numa linha para ver no tabuleiro, explorar e treinar.</p>
