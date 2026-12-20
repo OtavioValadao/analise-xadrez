@@ -130,7 +130,7 @@ function bank(){
    if(!kind)continue;const k=posKey(nx.fen);if(seen.has(k))continue;seen.add(k);
    const e=dec(a.ev[j+1]);const mate=e.mate!=null&&(me==='w'?e.mate>0:e.mate<0)?Math.abs(e.mate):null;
    const found=nx.u===bu;const bs=LAL.uciSan(nx.fen,bu);
-   const o={i:j+1,mv:LAL.label(nx),san:nx.san,best:bs,u:found?null:nx.u,bu,cls:null,drop:Math.max(0,Math.round(wu(j+1)-wu(j+2))),ph:nx.ph,fen:nx.fen,tags:[],pv:[bu],rpv:found||!a.best[j+2]?[]:[a.best[j+2]],kind,found};
+   const o={i:j+1,mv:LAL.labelRaw(nx),san:nx.san,best:bs,u:found?null:nx.u,bu,cls:null,drop:Math.max(0,Math.round(wu(j+1)-wu(j+2))),ph:nx.ph,fen:nx.fen,tags:[],pv:[bu],rpv:found||!a.best[j+2]?[]:[a.best[j+2]],kind,found};
    if(mate&&mate<=6)o.n=mate;
    out.push({id:g.key+'#'+kind[0]+(j+1),g,a,o,src:kind,wb:wu(j+1)});
   }

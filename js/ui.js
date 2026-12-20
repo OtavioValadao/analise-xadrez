@@ -426,7 +426,7 @@ VIEWS.partida=function(){
   ${ok?postSummary(g,a):`<div class="card"><h3>Resumo da partida</h3><p class="sm mut" style="margin:6px 0 0">${(Q.failed.get(g.key)||0)>=2?'A análise desta partida falhou duas vezes neste aparelho. Use “Reanalisar tudo” nas configurações para tentar de novo.':'A análise desta partida ainda não terminou. O resumo aparece aqui automaticamente.'}</p></div>`}
   <details class="sheet" id="mvsheet"${wide?' open':''}><summary><b>Lances</b><span class="sm mut" id="mvcur"></span></summary><div class="moves" id="mvs"></div></details>
   ${ok?`<details class="sheet" id="evsheet"${S.ui.evOpen?' open':''}><summary><b>Gráfico e momentos críticos</b><span class="sm mut">avaliação do motor</span></summary><div style="padding:4px 0 0"><div class="evg" id="evg" role="img" aria-label="Gráfico da avaliação ao longo da partida"></div>`:''}
-  ${crit.length?`<div style="margin-top:12px"><h3 style="margin-bottom:10px">Momentos críticos</h3><div class="grid" style="gap:6px">${crit.slice(0,8).map(o=>`<button class="btn sm" style="justify-content:space-between" data-ply="${o.i}"><span><span class="mv-p">${esc(o.mv)}</span> → <span class="mv-b">${esc(o.best||'')}</span></span><span class="sev ${o.cls==='b'||o.tags.some(t=>t.startsWith('mate'))?'bb':'mm'}">${o.tags[0]?esc(TAGS[o.tags[0]].n):CLS[o.cls]||''}</span></button>`).join('')}</div></div>`:''}${ok?'</div></details>':''}
+  ${crit.length?`<div style="margin-top:12px"><h3 style="margin-bottom:10px">Momentos críticos</h3><div class="grid" style="gap:6px">${crit.slice(0,8).map(o=>`<button class="btn sm" style="justify-content:space-between" data-ply="${o.i}"><span><span class="mv-p">${esc(LAL.mvText(o))}</span> → <span class="mv-b">${esc(LAL.wordsOf(o.fen,o.best)||'')}</span></span><span class="sev ${o.cls==='b'||o.tags.some(t=>t.startsWith('mate'))?'bb':'mm'}">${o.tags[0]?esc(TAGS[o.tags[0]].n):CLS[o.cls]||''}</span></button>`).join('')}</div></div>`:''}${ok?'</div></details>':''}
  </div></div>`;
 };
 function plyCls(a,P,i){if(!a)return null;const p=P.plies[i];const s=p.c==='w'?1:-1;const b=wpW(a.ev[i]),af=wpW(a.ev[i+1]);const d=(b-af)*s;return d>=30?'b':d>=20?'m':d>=10?'i':null}
@@ -438,14 +438,14 @@ document.addEventListener('toggle',e=>{if(e.target.id==='evsheet')S.ui.evOpen=e.
 AFTER.partida=()=>{
  const g=byKey.get(S.route.key);if(!g)return;const P=parseGame(g.pgn);if(!P)return;const a0=S.ana.get(g.key);const a=a0&&a0.sum?a0:null;const V=S.view;
  const cls=P.plies.map((p,i)=>plyCls(a,P,i));const SYM={b:'??',m:'?',i:'?!'};
- let mh='';P.plies.forEach((p,i)=>{if(p.c==='w'||i===0)mh+=`<span class="no num">${p.full}.</span>`;if(i===0&&p.c==='b')mh+='<span></span>';mh+=`<button data-ply="${i}" aria-label="${esc(label(p))}">${esc(p.san)}${cls[i]?`<span class="s-${cls[i]}">${SYM[cls[i]]}</span>`:''}</button>`});
+ let mh='';P.plies.forEach((p,i)=>{if(p.c==='w'||i===0)mh+=`<span class="no num">${p.full}.</span>`;if(i===0&&p.c==='b')mh+='<span></span>';mh+=`<button data-ply="${i}" aria-label="${esc(label(p))}">${esc(LAL.wordsOf(p.fen,p.san))}${cls[i]?`<span class="s-${cls[i]}">${SYM[cls[i]]}</span>`:''}</button>`});
  $('#mvs').innerHTML=mh;
- const B=new LAL.Board($('#bd'),{interactive:true,flip:V.flip,label:'Tabuleiro da partida',onSwipe:d=>{if(!V.ex)nav(d)},onMove:(u,m)=>{const X=V.ex;if(!X)return;X.line=X.line.slice(0,X.i);X.line.push({u,san:m.san,fen:B.fen});X.i++;drawEx()}});V.B=B;
+ const B=new LAL.Board($('#bd'),{interactive:true,flip:V.flip,label:'Tabuleiro da partida',onSwipe:d=>{if(!V.ex)nav(d)},onMove:(u,m)=>{const X=V.ex;if(!X)return;X.line=X.line.slice(0,X.i);X.line.push({u,san:m.san,w:LAL.moveWords(m),fen:B.fen});X.i++;drawEx()}});V.B=B;
  /* modo explorar: variantes livres a partir da posição atual, com desfazer/refazer e avaliação do motor */
  const exFen=()=>{const X=V.ex;return X.i?X.line[X.i-1].fen:X.fen0};
  const drawEx=()=>{const X=V.ex;const f=exFen();const lm=X.i?X.line[X.i-1].u:null;
   B.set({fen:f,flip:V.flip,last:lm?[lm.slice(0,2),lm.slice(2,4)]:[],arrows:[],interactive:true,color:'both'});
-  $('#exbar').hidden=false;$('#exinfo').textContent='Explorando · '+(X.line.length?X.line.map((m,j)=>j<X.i?m.san:'('+m.san+')').join(' '):'mova qualquer peça');
+  $('#exbar').hidden=false;$('#exinfo').textContent='Explorando · '+(X.line.length?X.line.map((m,j)=>{const t=LAL.wordsOn()?m.w:m.san;return j<X.i?t:'('+t+')'}).join(LAL.wordsOn()?' · ':' '):'mova qualquer peça');
   $('#mvnote').innerHTML='<span class="mut">Avaliando a posição…</span>';clearTimeout(V.exT);V.exT=setTimeout(()=>exEval(f),120)};
  const exEval=async f=>{try{V.eng=V.eng||new LAL.Engine();await V.eng.ready;const ch=new Chess(f);const e=ch.in_checkmate()?{end:'mate'}:(ch.in_draw()||ch.in_stalemate())?{cp:0}:await LAL.evalPos(V.eng,f,12);if(!V.ex||exFen()!==f)return;
    const tw=f.split(' ')[1]==='w';const sg=tw?1:-1;const cp=e.end==='mate'?(tw?-1e4:1e4):e.mate!=null?(e.mate*sg>0?1e4:-1e4):(e.cp||0)*sg;
@@ -488,7 +488,7 @@ AFTER.partida=()=>{
   else{const p=lp,c=cls[k-1];const mine=p.c===g.me;const e=a?dec(a.ev[k]):null;
    const o=a&&a.sum.errs.find(x=>x.i===k-1);
    const ev=e?(e.end==='mate'?'xeque-mate':e.mate!=null?`mate em ${Math.abs(e.mate)} para ${e.mate>0?'as brancas':'as pretas'}`:`${e.cp>0?'+':''}${fmt(e.cp/100,1)}`):null;
-   const tech=`<details class="tech"><summary>Detalhes técnicos</summary><p>${esc(label(p))}${ev?` · avaliação ${esc(ev)}`:''}${p.clk!=null?` · relógio ${clk(p.clk)}${p.spent!=null?` (${fmt(p.spent,1)} s)`:''}`:''}${a&&a.best[k-1]?` · melhor ${esc(uciSan(p.fen,a.best[k-1])||'')}`:''}</p></details>`;
+   const tech=`<details class="tech"><summary>Detalhes técnicos</summary><p>${esc(label(p))}${ev?` · avaliação ${esc(ev)}`:''}${p.clk!=null?` · relógio ${clk(p.clk)}${p.spent!=null?` (${fmt(p.spent,1)} s)`:''}`:''}${a&&a.best[k-1]?` · melhor ${esc(LAL.wordsU(p.fen,a.best[k-1])||'')}`:''}</p></details>`;
    if(o&&mine&&(c==='b'||c==='m'||o.n)){const X=LAL.explainMove(o);const mood=o.tags.includes('mate_perdido')?'pensa':'alerta';
     note=LAL.coach(mood,`<span class="ex-k">${esc(X.kind)} · lance ${p.full}</span>`,{html:true,fallback:''})+LAL.explainHTML(X,{noKind:S.cfg.coach!==false})}
    else if(o&&mine){const X=LAL.explainMove(o);note=LAL.explainHTML(X)}

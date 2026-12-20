@@ -114,7 +114,7 @@ function weekly(A){
  <div class="grid g3" style="gap:12px;margin-bottom:12px"><div><div class="sm mut">Pontos</div><div class="disp" style="font-size:24px;font-weight:800">${fmt(sc)}%</div>${base?delta(sc-score(B.map(x=>x.g)),'up',' pts')+' <span class="sm faint">vs. 30 dias antes</span>':''}</div><div><div class="sm mut">Precisão estimada</div><div class="disp" style="font-size:24px;font-weight:800">${fmt(acc,1)}%</div>${base?delta(acc-accOf(B),'up',' pts',1):''}</div><div><div class="sm mut">Erros graves por partida</div><div class="disp" style="font-size:24px;font-weight:800">${fmt(gr,2)}</div>${base?delta(gr-mean(B.map(graves)),'down','',2):''}</div></div>
  <div class="kq">${esc(rec)}</div>
  ${best?`<p class="sm" style="margin:12px 0 0"><b>Melhor partida:</b> <a href="#partida/${keyOf(best.g.key)}">${esc(best.g.opp)} · ${fmt(best.a.sum.acc,1)}%</a></p>`:''}
- ${worst?`<p class="sm" style="margin:6px 0 0"><b>Lance mais caro:</b> <a href="#partida/${keyOf(worst.g.key)}/${worst.o.i}">${esc(worst.o.mv)} contra ${esc(worst.g.opp)}</a> (−${worst.o.drop} pts)</p>`:''}
+ ${worst?`<p class="sm" style="margin:6px 0 0"><b>Lance mais caro:</b> <a href="#partida/${keyOf(worst.g.key)}/${worst.o.i}">${esc(LAL.mvText(worst.o))} contra ${esc(worst.g.opp)}</a> (−${worst.o.drop} pts)</p>`:''}
  ${!base?'<p class="sm faint" style="margin-top:8px">Comparação com o mês anterior aparece com 10 partidas analisadas nesse período.</p>':''}</div>`;
 }
 function recommendations(A,band,sk){
@@ -284,6 +284,7 @@ LAL.openCfg=function(){
  <div><label class="lb" for="cD">Profundidade do motor</label>${sel('cD',c.depth,[[10,'Rápida (10)'],[12,'Normal (12)'],[14,'Profunda (14)'],[16,'Muito profunda (16)']])}<p class="sm mut" style="margin-top:6px">${esc(ENGINE_NAME)} · ${LAL.poolSize()} motor${LAL.poolSize()>1?'es':''} em paralelo neste aparelho. Partidas analisadas com outra versão do motor ou profundidade menor são reanalisadas automaticamente${old?` (${old} na fila)`:''}.</p></div>
  <div><label class="lb">Tema</label><div class="seg" role="radiogroup">${[['auto','Automático'],['light','Claro'],['dark','Escuro']].map(([k,n])=>`<button type="button" role="radio" data-theme-set="${k}" aria-checked="${LAL.theme()===k}" aria-selected="${LAL.theme()===k}">${n}</button>`).join('')}</div></div>
  <fieldset class="cfgx"><legend class="lb">Experiência</legend>
+ <label class="tg"><input type="checkbox" id="cNo"${c.notation!=='san'?' checked':''}> Lances por extenso (“Cavalo de g1 para f3”). Desligado, usa a notação curta (Nf3).</label>
  <label class="tg"><input type="checkbox" id="cCo"${c.coach!==false?' checked':''}> Mensagens do treinador (Galope)</label>
  <label class="tg"><input type="checkbox" id="cAn"${c.anim!=='off'?' checked':''}> Animações do tabuleiro${matchMedia('(prefers-reduced-motion: reduce)').matches?' <span class="sm faint">(o aparelho pede movimento reduzido: ficam desligadas)</span>':''}</label>
  <div><label class="lb" for="cBo">Cores do tabuleiro</label>${sel('cBo',c.board||'',[['','Azul-acinzentado'],['areia','Areia'],['mar','Verde-mar']])}</div>
@@ -306,7 +307,7 @@ LAL.openCfg=function(){
  $('#cX').onclick=async()=>{if(!confirm('Apagar todos os dados deste app neste aparelho?'))return;LAL.stopQueue();try{await LAL.clearAll()}catch(e){}location.hash='';location.reload()};
  d.onclose=()=>{if(d.returnValue==='ok'){const ch=saveCfg();if(ch.months)LAL.sync(true);else LAL.runQueue();render()}};
 };
-function saveCfg(){const old={...S.cfg};S.cfg={...S.cfg,months:+$('#cM').value,limit:+$('#cL').value,depth:+$('#cD').value,coach:$('#cCo').checked,anim:$('#cAn').checked?'on':'off',board:$('#cBo').value};kv('cfg',S.cfg);LAL.applyBoard();return{months:old.months!==S.cfg.months}}
+function saveCfg(){const old={...S.cfg};S.cfg={...S.cfg,months:+$('#cM').value,limit:+$('#cL').value,depth:+$('#cD').value,coach:$('#cCo').checked,anim:$('#cAn').checked?'on':'off',notation:$('#cNo').checked?'words':'san',board:$('#cBo').value};kv('cfg',S.cfg);LAL.applyBoard();return{months:old.months!==S.cfg.months}}
 async function importPGN(txt){const blocks=txt.replace(/\r/g,'').split(/\n\s*\n(?=\[)/).map(s=>s.trim()).filter(s=>s.startsWith('['));const batch=[];for(const b of blocks){const r=LAL.recFromPGN(b,S.user);if(r&&!S.games.has(r.key)&&LAL.parseGame(b))batch.push([r.key,r])}try{await LAL.putMany('games',batch)}catch(e){LAL.storageErr(e)}batch.forEach(([k,r])=>{S.games.set(k,r);byKey.set(keyOf(k),r)});return batch.length}
 
 /* ================= usuário ================= */

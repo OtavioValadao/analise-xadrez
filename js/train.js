@@ -419,7 +419,7 @@ function revisao(){
 }
 function mini(o,g,extra){
  const cap=o.n?(o.tags.includes('mate_perdido')?`Mate em ${o.n} perdido`:`Mate em ${o.n} virou mate em ${o.after}`):`${CLS[o.cls]||'Momento'} · −${o.drop} pts`;
- return `<a class="mini" href="#partida/${keyOf(g.key)}/${o.i}"><div class="bx">${boardSVG({fen:o.fen,flip:g.me==='b',arrows:[[o.u,'r'],[o.bu,'b']],coords:false,label:'Posição de '+o.mv})}</div><div class="tx"><b>${esc(cap)}</b><span>Jogou <span class="mv-p">${esc(o.mv)}</span> · melhor <span class="mv-b">${esc(o.best||'–')}</span></span><span class="mut">${PH[o.ph]} · ${esc(g.opp)} · ${fdate(g.ts)}</span>${extra||''}</div></a>`;
+ return `<a class="mini" href="#partida/${keyOf(g.key)}/${o.i}"><div class="bx">${boardSVG({fen:o.fen,flip:g.me==='b',arrows:[[o.u,'r'],[o.bu,'b']],coords:false,label:'Posição de '+LAL.mvText(o)})}</div><div class="tx"><b>${esc(cap)}</b><span>Jogou <span class="mv-p">${esc(LAL.mvText(o))}</span> · melhor <span class="mv-b">${esc(LAL.wordsOf(o.fen,o.best)||'–')}</span></span><span class="mut">${PH[o.ph]} · ${esc(g.opp)} · ${fdate(g.ts)}</span>${extra||''}</div></a>`;
 }
 LAL.mini=mini;
 
@@ -434,9 +434,9 @@ function lossInfo(g,a){
  const tag=main&&main.tags[0];
  let title,text;
  if(g.how==='timeout'&&(!main||main.drop<30)){title='Derrota por tempo';text='O relógio acabou antes de a posição ser decidida no tabuleiro.'+(a.sum.clk20!=null?` No lance 20 restavam ${fmt(a.sum.clk20*100)}% do tempo.`:'')}
- else if(a.sum.maxWp>=90){title='Vitória que escapou';text=`Você chegou a ${a.sum.maxWp}% de chance de vencer.${main?` O lance que mais pesou foi ${main.mv} (−${main.drop} pontos).`:''}`}
+ else if(a.sum.maxWp>=90){title='Vitória que escapou';text=`Você chegou a ${a.sum.maxWp}% de chance de vencer.${main?` O lance que mais pesou foi ${LAL.mvText(main)} (−${main.drop} pontos).`:''}`}
  else if(a.sum.evalOpen!=null&&a.sum.evalOpen<=-150&&(!main||main.ph==='o')){title='A abertura deixou a posição difícil';text=`Ao sair da abertura, a avaliação já era ${fmt(a.sum.evalOpen/100,1)} contra você.`}
- else if(main){title=`${CLS[main.cls]||'Erro'} no ${PH[main.ph].toLowerCase()}`;text=`${main.mv} derrubou a chance de vencer em ${main.drop} pontos${tag?`: ${TAGS[tag].n.toLowerCase()}`:''}.`}
+ else if(main){title=`${CLS[main.cls]||'Erro'} no ${PH[main.ph].toLowerCase()}`;text=`${LAL.mvText(main)} derrubou a chance de vencer em ${main.drop} pontos${tag?`: ${TAGS[tag].n.toLowerCase()}`:''}.`}
  else{title='Derrota sem erro grave isolado';text='A posição piorou aos poucos, sem um único lance decisivo segundo o motor.'}
  return{title,text,moments,main,tag,turn,P};
 }

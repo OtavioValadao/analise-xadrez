@@ -194,32 +194,48 @@ const cpOf=e=>e.mate!=null?(e.mate>0?10000-e.mate*10:-10000-e.mate*10):e.cp;
 const wpW=v=>wp(cpOf(dec(v)));
 function uciSan(fen,u){if(!u)return null;try{const ch=new Chess(fen);const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return m?m.san:null}catch(e){return null}}
 const vez=r=>`${fmt(r,2)} ${r>=2?'vezes':'vez'}`;LAL.vez=vez;
-const label=p=>p.full+(p.c==='w'?'. ':'... ')+p.san;
-Object.assign(LAL,{Engine,evalPos,enc,dec,wp,cpOf,wpW,uciSan,label});
+/* notação dos lances: por extenso (“Cavalo de g1 para f3”, padrão) ou algébrica curta (“Nf3”), conforme S.cfg.notation.
+   Os dados salvos (análises, treino) continuam em notação algébrica; só o texto mostrado muda. */
+const PN={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
+function moveWords(m){
+ if(m.flags.includes('k'))return 'Roque curto';if(m.flags.includes('q'))return 'Roque longo';
+ let t=`${PN[m.piece]} de ${m.from} ${m.captured?`captura ${m.flags.includes('e')?'en passant ':''}em`:'para'} ${m.to}`;
+ if(m.promotion)t+=` e vira ${PN[m.promotion]}`;
+ const x=/[+#]$/.exec(m.san);if(x)t+=x[0]==='#'?' (xeque-mate)':' (xeque)';return t;
+}
+const wordsOn=()=>S.cfg.notation!=='san';
+function wordsOf(fen,san){if(!san||!wordsOn())return san;try{const m=new Chess(fen).move(san,{sloppy:true});return m?moveWords(m):san}catch(e){return san}}
+const wordsU=(fen,u)=>{const s=uciSan(fen,u);return s?wordsOf(fen,s):s};
+const labelRaw=p=>p.full+(p.c==='w'?'. ':'... ')+p.san;
+const labelF=(fen,san)=>{const f=fen.split(' ');return f[5]+(f[1]==='w'?'. ':'... ')+wordsOf(fen,san)};
+const label=p=>p.fen?labelF(p.fen,p.san):labelRaw(p);
+const mvText=o=>o&&o.fen&&o.san?labelF(o.fen,o.san):(o&&o.mv)||'';
+Object.assign(LAL,{Engine,evalPos,enc,dec,wp,cpOf,wpW,uciSan,label,labelRaw,labelF,mvText,moveWords,wordsOf,wordsU,wordsOn});
 
 /* linha do motor em notação legível e consequência material */
 function playLine(fen,pv,max=8){
  const ch=new Chess(fen);const me=ch.turn();const out=[];let mate=false,checks=0;
  const bal=()=>{let s=0;for(const row of ch.board())for(const p of row)if(p)s+=(p.color===me?1:-1)*VAL[p.type];return s};
  const b0=bal();const bals=[];
- for(const u of (pv||[]).slice(0,max)){const fenNow=ch.fen();const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(!m)break;out.push({san:m.san,c:m.color,full:+fenNow.split(' ')[5]});if(m.san.includes('+'))checks++;bals.push(bal());if(ch.in_checkmate()){mate=true;break}}
+ for(const u of (pv||[]).slice(0,max)){const fenNow=ch.fen();const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(!m)break;out.push({san:m.san,w:moveWords(m),c:m.color,full:+fenNow.split(' ')[5]});if(m.san.includes('+'))checks++;bals.push(bal());if(ch.in_checkmate()){mate=true;break}}
  let k=bals.length;if(!mate&&k>=2&&k%2===1)k--;const gain=k?bals[k-1]-b0:0;
  return{moves:out,mate,gain,checks,len:out.length};
 }
-function lineText(moves,n=6){return moves.slice(0,n).map((m,i)=>(m.c==='w'?m.full+'. ':i===0?m.full+'... ':'')+m.san).join(' ')}
+const mt=m=>m?(wordsOn()?m.w:m.san):'';
+function lineText(moves,n=6){return moves.slice(0,n).map((m,i)=>(m.c==='w'?m.full+'. ':i===0?m.full+'... ':'')+mt(m)).join(wordsOn()?' · ':' ')}
 function matName(g){g=Math.abs(g);return g>=8?'a dama':g>=5?'uma torre':g>=3?'uma peça':g>=2?'material':'um peão'}
 function evalTxt(e){if(!e)return '';if(e.end==='mate')return 'xeque-mate';if(e.mate!=null)return `mate em ${Math.abs(e.mate)}`;return (e.cp>0?'+':'')+fmt(e.cp/100,1)}
 Object.assign(LAL,{playLine,lineText,matName,evalTxt});
 
 /* explicação didática a partir das linhas reais do motor */
 function explain(o){
- const out={best:'',played:'',key:''};
+ const out={best:'',played:'',key:''};const bw=wordsOf(o.fen,o.best),sw=wordsOf(o.fen,o.san);
  if(o.best&&o.pv&&o.pv.length){const L=playLine(o.fen,o.pv);const t=lineText(L.moves);
-  out.best=L.mate?`${esc(o.best)} leva a mate à força: ${esc(t)}.`:L.gain>=1?`${esc(o.best)} ganha ${matName(L.gain)}: ${esc(t)}.`:`${esc(o.best)} mantém a melhor posição. Linha principal: ${esc(t)}.`}
- else if(o.best)out.best=`O melhor lance era ${esc(o.best)}.`;
+  out.best=L.mate?`${esc(bw)} leva a mate à força: ${esc(t)}.`:L.gain>=1?`${esc(bw)} ganha ${matName(L.gain)}: ${esc(t)}.`:`${esc(bw)} mantém a melhor posição. Linha principal: ${esc(t)}.`}
+ else if(o.best)out.best=`O melhor lance era ${esc(bw)}.`;
  if(o.san&&o.rpv&&o.rpv.length&&o.san!==o.best){const ch=new Chess(o.fen);const m=ch.move(o.san,{sloppy:true});
   if(m){const L=playLine(ch.fen(),o.rpv);const t=lineText(L.moves);
-   out.played=L.mate?`Depois de ${esc(o.san)}, o adversário tem mate: ${esc(t)}.`:L.gain>=1?`Depois de ${esc(o.san)}, a resposta ${esc(L.moves[0]?.san||'')} ganha ${matName(L.gain)} para o adversário: ${esc(t)}.`:`Depois de ${esc(o.san)}, a melhor resposta é ${esc(L.moves[0]?.san||'')} e a sua chance de vencer cai ${o.drop||0} pontos.`}}
+   out.played=L.mate?`Depois de ${esc(sw)}, o adversário tem mate: ${esc(t)}.`:L.gain>=1?`Depois de ${esc(sw)}, a resposta ${esc(mt(L.moves[0]))} ganha ${matName(L.gain)} para o adversário: ${esc(t)}.`:`Depois de ${esc(sw)}, a melhor resposta é ${esc(mt(L.moves[0]))} e a sua chance de vencer cai ${o.drop||0} pontos.`}}
  const tg=(o.tags||[])[0];out.key=tg?TAGS[tg].q:o.ph==='e'?'No final: o rei é uma peça forte. Ele está ativo?':'Antes de decidir: quais são as ameaças dos dois lados?';
  return out;
 }
@@ -269,8 +285,8 @@ function summarize(P,E,g){
   const Q=S2.phase[p.ph];Q.n++;Q.acc+=acc;accSum+=acc;accN++;
   const cls=drop>=30?'b':drop>=20?'m':drop>=10?'i':null;if(cls)Q[cls]++;
   const bestSan=uciSan(p.fen,E[i].best);
-  if(i>0&&(p.u===E[i].best||p.san===bestSan)){const prev=wp(cpOf(U(E[i-1])));const gain=wa-prev;if(gain>=15&&wa>=55&&(!S2.bestMoment||gain>S2.bestMoment.gain))S2.bestMoment={i,mv:label(p),san:p.san,gain:Math.round(gain),fen:p.fen,u:p.u,pv:E[i].pv||[],ph:p.ph}}
-  const o={i,mv:label(p),san:p.san,best:bestSan,u:p.u,bu:E[i].best,cls,drop:Math.round(drop),ph:p.ph,fen:p.fen,clk:p.clk??null,spent:p.spent??null,tags:[],pv:E[i].pv||[],rpv:E[i+1].pv||[]};
+  if(i>0&&(p.u===E[i].best||p.san===bestSan)){const prev=wp(cpOf(U(E[i-1])));const gain=wa-prev;if(gain>=15&&wa>=55&&(!S2.bestMoment||gain>S2.bestMoment.gain))S2.bestMoment={i,mv:labelRaw(p),san:p.san,gain:Math.round(gain),fen:p.fen,u:p.u,pv:E[i].pv||[],ph:p.ph}}
+  const o={i,mv:labelRaw(p),san:p.san,best:bestSan,u:p.u,bu:E[i].best,cls,drop:Math.round(drop),ph:p.ph,fen:p.fen,clk:p.clk??null,spent:p.spent??null,tags:[],pv:E[i].pv||[],rpv:E[i+1].pv||[]};
   let keep=cls==='b'||cls==='m';
   if(b.mate>0&&b.mate<=6){
    S2.mateCh++;

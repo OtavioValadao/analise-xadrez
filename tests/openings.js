@@ -48,7 +48,7 @@ const ok=reporter('openings');
  ok('lance ruim ao sair da linha é contado no repertório (queda da chance de vencer)',inj&&inj.dev.length&&inj.dev[0].drop>=10&&inj.bad>=1,JSON.stringify(inj));
  await p.evaluate(k=>{LAL.S.ui.opSel=k;LAL.render()},inj.k);await sleep(300);
  const sv=await p.evaluate(()=>({t:document.querySelector('.op-study').textContent,b:!!document.querySelector('#opbd .cb'),mv:document.querySelectorAll('#opmv [data-op-ply]').length}));
- ok('estudo da variante: tabuleiro, lances da linha e onde a sua partida saiu, com base e motor identificados',sv.b&&sv.mv>0&&/Onde suas partidas saíram da linha/.test(sv.t)&&/Você jogou a3/.test(sv.t)&&/Base:|A base não continua/.test(sv.t)&&/Motor:/.test(sv.t),sv.t.replace(/\s+/g,' ').slice(0,200));
+ ok('estudo da variante: tabuleiro, lances da linha e onde a sua partida saiu, com base e motor identificados',sv.b&&sv.mv>0&&/Onde suas partidas saíram da linha/.test(sv.t)&&/Você jogou Peão de a2 para a3/.test(sv.t)&&/Base:|A base não continua/.test(sv.t)&&/Motor:/.test(sv.t),sv.t.replace(/\s+/g,' ').slice(0,200));
 
  /* profundidade por nível */
  const rating=r=>p.evaluate(r=>{LAL.S.stats={chess_blitz:{last:{rating:r}},chess_rapid:{last:{rating:r}},chess_bullet:{last:{rating:r}}}},r);

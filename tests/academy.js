@@ -178,6 +178,15 @@ const ids=r=>r.map(x=>x.entry.id);
  const rl=await p.evaluate(()=>({user:LAL.S.user,side:LAL.S.ui.acaSide,vs:LAL.S.ui.acaVs,seen:Object.keys(LAL.S.acab.seen||{}).length}));
  ok('depois de recarregar, o progresso e os filtros do usuário voltam',rl.user==='outro'&&rl.side==='b'&&rl.vs==='e4'&&rl.seen===2&&JSON.stringify(await cards())==='["siciliana"]',JSON.stringify(rl));
 
+ /* notação por extenso (padrão) e opção de voltar à notação curta */
+ const nw=await p.evaluate(()=>{const W=(f,m)=>LAL.wordsOf(f,m);const st='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  return {open:W(st,'e4'),kn:W(st,'Nf3'),cap:W('rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2','exd5'),
+   cs:W('r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1','O-O'),cl:W('r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1','O-O-O'),
+   ep:W('rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3','exf6'),pr:W('8/P6k/8/8/8/8/8/K7 w - - 0 1','a8=Q+'),
+   on:LAL.wordsOn()}});
+ ok('lances por extenso: “Peão de e2 para e4”, “Cavalo de g1 para f3”, captura, roques, en passant e promoção',nw.on&&nw.open==='Peão de e2 para e4'&&nw.kn==='Cavalo de g1 para f3'&&nw.cap==='Peão de e4 captura em d5'&&nw.cs==='Roque curto'&&nw.cl==='Roque longo'&&nw.ep==='Peão de e5 captura en passant em f6'&&nw.pr==='Peão de a7 para a8 e vira Dama',JSON.stringify(nw));
+ const nt=await p.evaluate(()=>{LAL.S.ui.acaEntry='italiana';LAL.render();const a=document.querySelector('.aca-san').textContent;LAL.S.cfg.notation='san';LAL.render();const b=document.querySelector('.aca-san').textContent;LAL.S.cfg.notation='words';LAL.render();return {a,b}});
+ ok('a opção de notação curta (Nf3) vale para a Academia e volta ao normal',/^1\. Peão de e2 para e4 · /.test(nt.a)&&/^1\. e4 e5 2\. Nf3 Nc6/.test(nt.b),JSON.stringify(nt).slice(0,200));
  /* celular */
  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>{LAL.S.ui.acaEntry=null;LAL.render()});await sleep(300);
  const mob=await p.evaluate(()=>{const d=document.documentElement;const small=[...document.querySelectorAll('#main .chip,#main .aca-card,#main input,#main [data-aca-open]')].filter(e=>e.getBoundingClientRect().height<34).length;return {over:d.scrollWidth>d.clientWidth+1,small,inp:document.querySelector('#acaQ').getBoundingClientRect().width,fs:getComputedStyle(document.querySelector('#acaQ')).fontSize}});

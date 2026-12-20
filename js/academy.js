@@ -49,16 +49,16 @@ function remember(){const a=ST();a.f={side:S.ui.acaSide,vs:S.ui.acaVs,cat:S.ui.a
 
 /* ---------- telas ---------- */
 /* lances por extenso (“Peão de e2 para e4”), em vez de notação algébrica */
-const WORDS=new Map();
+const WORDS=new Map();const wk=k=>k+(LAL.wordsOn()?'w':'s');
 function entryWords(e){
- const k='e:'+e.id;if(WORDS.has(k))return WORDS.get(k);let r;
- try{const ch=new window.Chess();r=e.moves.map((t,i)=>(i%2===0?`${i/2+1}. `:'')+LAL.moveWords(ch.move(t))).join(' · ')}catch(x){r=e.movesText}
+ const k=wk('e:'+e.id);if(WORDS.has(k))return WORDS.get(k);let r;
+ try{const ch=new window.Chess();r=e.moves.map((t,i)=>(i%2===0?`${i/2+1}. `:'')+(LAL.wordsOn()?LAL.moveWords(ch.move(t)):ch.move(t).san)).join(LAL.wordsOn()?' · ':' ')}catch(x){r=e.movesText}
  WORDS.set(k,r);return r;
 }
 function words(l){
- if(WORDS.has(l.id))return WORDS.get(l.id);let r;
- try{const ch=new window.Chess();r=l.u.map((u,i)=>{const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return (i%2===0?`${i/2+1}. `:'')+LAL.moveWords(m)}).join(' · ')}catch(e){r=l.san}
- WORDS.set(l.id,r);return r;
+ if(WORDS.has(wk(l.id)))return WORDS.get(wk(l.id));let r;
+ try{const ch=new window.Chess();r=l.u.map((u,i)=>{const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return (i%2===0?`${i/2+1}. `:'')+(LAL.wordsOn()?LAL.moveWords(m):m.san)}).join(LAL.wordsOn()?' · ':' ')}catch(e){r=l.san}
+ WORDS.set(wk(l.id),r);return r;
 }
 const KT={popular:'b',classica:'g',secundaria:'n'};
 const ST_TXT={novo:null,estudo:'Começando',desenv:'Em desenvolvimento',dominado:'Dominada'};

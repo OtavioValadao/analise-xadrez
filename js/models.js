@@ -102,7 +102,7 @@ function setup(){
 }
 function startPly(g){let s=Math.max(g.f.out||0,6);if(s>=g.u.length)s=Math.max(0,g.u.length-2);const t=s%2===0?'w':'b';if(t!==g.side)s++;return s}
 function movesHTML(){const g=MD.g;const ch=new Chess();const lim=MD.mode==='adiv'?MD.i:g.u.length;
- return g.u.slice(0,lim).map((u,j)=>{const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return `${j%2===0?`<span class="no">${j/2+1}.</span>`:''}<button class="${j===MD.i-1&&MD.mode==='ver'?'on':''}${j<(g.f.out||0)?' bk':''}" data-md-ply="${j+1}">${esc(m.san)}</button>`}).join(' ')+(MD.mode==='adiv'&&lim<g.u.length?' <span class="sm faint">…</span>':'')}
+ return g.u.slice(0,lim).map((u,j)=>{const m=ch.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});return `${j%2===0?`<span class="no">${j/2+1}.</span>`:''}<button class="${j===MD.i-1&&MD.mode==='ver'?'on':''}${j<(g.f.out||0)?' bk':''}" data-md-ply="${j+1}" title="${esc(m.san)}">${esc(LAL.wordsOn()?LAL.moveWords(m):m.san)}</button>`}).join(' ')+(MD.mode==='adiv'&&lim<g.u.length?' <span class="sm faint">…</span>':'')}
 function draw(){
  const g=MD.g;if(!g||!$('#mdbd'))return;const mv=$('#mdmv');if(mv)mv.innerHTML=movesHTML();
  const q=$('#mdq'),ctl=$('#mdctl');const who=master(g);
@@ -112,7 +112,7 @@ function draw(){
   if(done){if(!MD.saved){MD.saved=true;S.mod=S.mod||{};const R=S.mod[g.id]||{runs:[]};R.runs.push({t:Date.now(),n:MD.n,hit:MD.hit,from:MD.start});R.runs=R.runs.slice(-20);S.mod[g.id]=R;kvU('mod',S.mod)}
    q.innerHTML=LAL.bubble({mood:MD.hit>=MD.n*.6?'comemora':'incentiva',title:`${MD.hit} de ${MD.n} lances iguais aos de ${who}`,text:`Coincidir com o lance do mestre não é o único jeito certo: nas diferenças, a comparação com o motor mostra se o seu lance também era bom. Repita outro dia ou continue acompanhando a partida até o fim.`});
    ctl.innerHTML=`<button class="btn ghost sm" data-md-mode="ver">Acompanhar a partida</button><button class="btn pri" data-md-mode="adiv">Tentar de novo</button>`;return}
-  if(rv){const r=MD.res;q.innerHTML=LAL.bubble({mood:'explica',title:`Na partida, ${who} jogou ${r.san}`,text:`Você jogou ${r.mine}. ${LAL.plyText(r.fen,r.played,false,who)}`,actions:`<span class="sm mut" id="mdev"></span>`});
+  if(rv){const r=MD.res;q.innerHTML=LAL.bubble({mood:'explica',title:`Na partida, ${who} jogou ${LAL.wordsOf(r.fen,r.san)}`,text:`Você jogou ${LAL.wordsOf(r.fen,r.mine)}. ${LAL.plyText(r.fen,r.played,false,who)}`,actions:`<span class="sm mut" id="mdev"></span>`});
    ctl.innerHTML=`<button class="btn ghost sm" data-md-cmp>Comparar com o motor</button><button class="btn pri" data-md-next>Continuar</button>`;return}
   q.innerHTML=LAL.bubble({mood:MD.msg?MD.msg.mood:'apresenta',title:`Lance ${Math.ceil((MD.i+1)/2)} · ${MD.n} de ${MD.K}`,text:MD.msg?MD.msg.t:`Qual lance ${who} jogou aqui? Jogue com as ${sideW(g)}; o adversário responde com o lance da partida.`});
   ctl.innerHTML=`<span class="sm mut">${MD.hit} iguais até agora</span><button class="btn ghost sm" data-md-mode="ver">Parar</button>`;

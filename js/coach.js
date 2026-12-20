@@ -143,7 +143,7 @@ function explainMove(o){
  X.lesson=tag&&LESSON[tag]?LESSON[tag][level>=2?1:0]:o.ph==='e'?(level>=2?'No final, o rei é uma peça ativa: centralize-o e crie peões passados.':'No final, leve o rei para o centro: ele ajuda a defender e a atacar.'):(level>=2?'Antes do lance, compare dois ou três candidatos e escolha o que melhora a pior peça.':'Antes de mover, olhe as ameaças do adversário e pense em dois lances possíveis.');
  /* detalhes técnicos */
  const pl=o.pv&&o.pv.length?lineText(playLine(o.fen,o.pv).moves,6):'';
- X.tech=`Jogado: ${o.mv||o.san||'–'} · Melhor: ${o.best||'–'}${pl?` · Linha: ${pl}`:''}${o.drop!=null?` · Chance de vencer: −${o.drop} pontos`:''}`;
+ X.tech=`Jogado: ${LAL.mvText(o)||o.san||'–'} · Melhor: ${LAL.wordsOf(o.fen,o.best)||'–'}${pl?` · Linha: ${pl}`:''}${o.drop!=null?` · Chance de vencer: −${o.drop} pontos`:''}`;
  X.motifs=o.bu?motifs(o.fen,o.bu):[];
  return X;
 }
@@ -159,7 +159,7 @@ function posText(fen,e,me){
  const G=grid(fen);const t=fen.split(' ')[1];const H=hanging(G,t),Ho=hanging(G,t==='w'?'b':'w');
  let extra='';if(H.length)extra+=` Cuidado: ${art(H[0].t)} d${t==='w'?'as brancas':'as pretas'} está ${H[0].free?'sem defesa':'mal defendid'+(FEM[H[0].t]?'a':'o')}.`;if(Ho.length)extra+=` ${art(Ho[0].t,true)} d${t==='w'?'as pretas':'as brancas'} pode ser atacad${FEM[Ho[0].t]?'a':'o'}.`;
  const best=e.best?features(fen,e.best):null;
- return `<div class="ex"><div class="ex-r"><b>Avaliação</b><span>${esc(h+extra)}</span></div>${best&&!ch.game_over()?`<div class="ex-r"><b>Sugestão</b><span>${esc(idea(best,t,lvl()))}</span></div>`:''}<details class="tech"><summary>Detalhes técnicos</summary><p>${e.mate!=null?'Mate em '+Math.abs(e.mate):'Avaliação '+((e.cp||0)*sg>0?'+':'')+fmt((e.cp||0)*sg/100,2)}${e.best?' · lance sugerido '+esc(LAL.uciSan(fen,e.best)||e.best):''}</p></details></div>`;
+ return `<div class="ex"><div class="ex-r"><b>Avaliação</b><span>${esc(h+extra)}</span></div>${best&&!ch.game_over()?`<div class="ex-r"><b>Sugestão</b><span>${esc(idea(best,t,lvl()))}</span></div>`:''}<details class="tech"><summary>Detalhes técnicos</summary><p>${e.mate!=null?'Mate em '+Math.abs(e.mate):'Avaliação '+((e.cp||0)*sg>0?'+':'')+fmt((e.cp||0)*sg/100,2)}${e.best?' · lance sugerido '+esc(LAL.wordsU(fen,e.best)||e.best):''}</p></details></div>`;
 }
 /* dicas progressivas sem coordenadas (as casas são destacadas no tabuleiro) */
 function hint(o,level){
