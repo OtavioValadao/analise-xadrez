@@ -5,6 +5,32 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## V3.9.0: Academia de Aberturas (fase 4: planos estratégicos e partidas-modelo)
+
+- **Planos por posição** (`data/opening-plans.json`, 17 “estações”, gerado por `tools/build-plans.js`, validado em `js/opening-plans.js`): cada estação está presa a uma posição-âncora e vale para ela e para as seguintes na mesma linha, **inclusive quando se chega por outra ordem de lances** (transposição). Traz estrutura de peões, casas importantes (destacáveis no tabuleiro), peças a trocar ou preservar, rupturas de peões, ataques típicos, transição para o meio-jogo e, **para as brancas e para as pretas**: o que querem alcançar, por que faz sentido, movimentos que ajudam, o que o adversário faz para dificultar e um **exemplo de execução** (a árvore percorre os lances de exemplo). O painel aparece na árvore de variantes (Treino › Aberturas) e no estudo das partidas. O nível Iniciante/Intermediário/Avançado muda a profundidade (iniciante: estrutura, casas, objetivo e motivo; intermediário: + movimentos, resposta do adversário, trocas e rupturas; avançado: + ataques, transição e notas).
+- **Validação das estações**: o app só carrega uma estação se, no chess.js, o caminho é legal, as peças e colunas citadas estão na posição, cada ruptura marcada “agora” é um lance legal, os lances de exemplo são legais e todos os textos obrigatórios existem; uma estação inválida é descartada e listada em `errors` (testado).
+- **Partidas-modelo** (`data/model-games.json`, gerado por `tools/build-games.js`): curadoria de 11 partidas **da biblioteca que já existia** (`data/models.json`), com abertura, variante (calculada pelas posições da partida, não escrita à mão), jogadores, época, tema estratégico, dificuldade (Fácil de seguir / Intermediária / Avançada), resumo e 2 a 3 **momentos de pausa** por partida. Coleção em Treino › Aberturas › “Partidas-modelo”, com filtros por abertura, variante, jogador, época, tema e dificuldade; cada entrada de abertura lista também as suas partidas.
+- **Estudo guiado**: em “Acompanhar” a partida avança lance a lance, com o lance por extenso, o plano da posição e o anúncio do próximo momento importante. Em “Estudo guiado” a partida **para** nos momentos importantes e pergunta “O que você jogaria?” (dica opcional; o plano não é mostrado antes da resposta). Depois da sua jogada o app diz se foi **igual ao lance da partida**, **uma alternativa que consideramos** ou **diferente** (diferente não é chamado de erro), mostra a ideia do lance da partida, o que ele faz no tabuleiro (calculado), as alternativas relevantes, o plano e a posição depois do seu lance, e oferece a comparação opcional com o motor (a mesma de Treino › Mestres). O progresso (pausas e acertos por partida) fica **por usuário** (`S.acab.gm`).
+- **Origem, atribuição e direitos**: lances e cabeçalhos vêm de `brianerdelyi/ChessPGN` (CC0 1.0, revisão `d5931a52bb67`, coletada em 2026-12-17), dos livros *My 60 Memorable Games* (Fischer) e *The Life and Games of Mikhail Tal*; a fonte, a licença, a revisão e o livro aparecem na coleção e em cada partida. **Nenhum comentário de livro é usado.** Todos os textos de plano e todas as ideias dos momentos são **comentários próprios do aplicativo**, rotulados assim na tela; não são de grandes mestres, nem de livros, nem dos jogadores, e as afirmações sobre o tabuleiro (ataques, casas, colunas) foram conferidas por cálculo. Há um teste que garante que o JSON da curadoria não contém lances nem cabeçalhos.
+
+**Cobertura de conteúdo (documentada):**
+
+| Abertura | Estações de plano (brancas e pretas em todas) | Partidas-modelo | Momentos de pausa |
+|---|---|---|---|
+| Italiana | 5: Giuoco Piano, Pianissimo, Ataque Central, Gambito Evans, Dois Cavalos/Polerio | 3 | 7 |
+| Siciliana | 6: Aberta (posição de partida), Najdorf …e5, Dragão Iugoslavo, Sveshnikov, Maróczy, Dragão Acelerado sem bloqueio | 4 | 9 |
+| Índia do Rei | 6: centro clássico, Mar del Plata (antes e depois de …f5), Sämisch, fianchetto, Quatro Peões | 4 | 8 |
+| **Total** | **17 estações · 34 planos (17 × 2 cores)** | **11** | **24** |
+
+Por posição, cada abertura tem estações cobrindo desde os primeiros lances até estruturas de meio-jogo (do 3º ao 10º lance, 6 a 20 meios-lances); depois da última estação o painel informa a distância até ela, em vez de inventar um plano novo.
+
+**Limitações da fase 4 (honestas):**
+- **Nenhuma fonte de PGN nova**: o único repositório CC0 encontrado só contém os dois livros já usados, então as partidas-modelo são uma **curadoria das 151 partidas existentes**, não uma biblioteca ampliada. A Italiana tem só 3 partidas (a biblioteca não tem mais).
+- As 17 estações cobrem posições-chave, não todas as variantes: fora delas o painel diz que não há plano cadastrado. Alguns ramos (por exemplo, Siciliana Scheveningen, Índia do Rei Fianchetto com …c5) não têm plano próprio.
+- Os planos são texto editorial de apoio ao estudo: não são avaliações de motor nem a opinião de um grande mestre. Nas pausas **não há motor**; a comparação com o motor é opcional e só depois da resposta.
+- Em cada pausa o app compara o seu lance só com o lance da partida e com as alternativas da curadoria: outro lance pode ser igualmente bom, e o app avisa isso.
+- Nenhuma tela de partidas-modelo foi testada em leitor de tela real; só os rótulos e a ausência de rolagem horizontal no celular.
+
 ## V3.8.0: Academia de Aberturas (fase 3: árvore de variantes e treino de respostas)
 
 Em Treino › Aberturas › (abertura) › **Árvore de variantes**, a abertura deixa de ser uma sequência única e vira um conjunto de ramificações.
@@ -237,6 +263,7 @@ Os dados ficam salvos no navegador (IndexedDB), separados por usuário; nada é 
 - `js/openings.js`: aberturas e variantes: reconhecimento pela posição, repertório, estudo e treino da linha
 - `data/openings.json`, `tools/build-openings.js`: base de aberturas (lichess-org/chess-openings, CC0) e o conversor
 - `js/models.js`, `data/models.json`, `tools/build-models.js`: partidas de referência (brianerdelyi/ChessPGN, CC0), tela e conversor
+- `js/opening-plans.js`, `js/academy-games.js`, `data/opening-plans.json`, `data/model-games.json`, `tools/build-plans.js`, `tools/build-games.js`: planos por posição e partidas-modelo (fase 4)
 - `js/dev.js`: análise, evolução, diagnóstico, diário, configurações, PWA e início
 - `sw.js`, `manifest.webmanifest`, `icons/`: instalação e uso sem internet
 - `tests/`: testes reproduzíveis (veja `tests/README.md`)

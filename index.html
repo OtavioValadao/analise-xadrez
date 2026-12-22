@@ -704,6 +704,20 @@ details.more>summary::-webkit-details-marker{display:none}
 .tr-sel select{display:block;width:100%;min-height:40px;margin-top:2px}
 .tr-hint{padding:8px 10px;border-radius:10px;background:var(--bg)}
 @media(max-width:600px){.tr-cols{grid-template-columns:1fr}}
+.aca.gm{display:block}
+.gm .op-grid{width:100%}
+.gm-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gm-filters select{display:block;width:100%;min-height:40px;margin-top:2px}
+.gm-q,.gm-fb,.gm-note,.pln{padding:10px 12px;border-radius:12px;background:var(--sf2);margin:10px 0;font-size:14px;line-height:1.45}
+.gm-fb.ok{border-left:4px solid var(--good,#2e9e5b)}
+.gm-fb.neutro{border-left:4px solid var(--warn)}
+.gm-q p,.gm-fb p,.pln p{margin:0 0 6px}
+.pl-side{margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.pl-side h4{margin:0 0 4px;font-size:14px}
+.pl-help,.pl-sq{margin:4px 0 8px;padding-left:18px;display:grid;gap:3px}
+.pl-sq{list-style:none;padding-left:0}
+.tr-plan{margin:10px 0}
+@media(max-width:600px){.gm-filters{grid-template-columns:1fr 1fr}}
 .aca-list,.aca-lines{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .aca-card{display:grid;gap:3px;width:100%;text-align:left;padding:14px 16px;min-height:44px;cursor:pointer;border:1px solid var(--line)}
 .aca-card:hover{border-color:var(--acc)}
@@ -749,6 +763,8 @@ details.more>summary::-webkit-details-marker{display:none}
 <script src="js/opening-tree.js"></script>
 <script src="js/academy.js"></script>
 <script src="js/academy-tree.js"></script>
+<script src="js/opening-plans.js"></script>
+<script src="js/academy-games.js"></script>
 <script src="js/models.js"></script>
 </body>
 </html>

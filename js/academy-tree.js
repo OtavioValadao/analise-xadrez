@@ -15,7 +15,7 @@ const save=()=>kvU('acab',S.acab);
 
 /* ---------- estado ---------- */
 function reset(tree){
- Object.assign(T,{id:tree.id,user:S.user,tree,path:[],sel:[],mode:'explorar',note:null,cl:null,drill:null,flip:null});
+ Object.assign(T,{id:tree.id,user:S.user,tree,path:T.pendingPath||[],sel:[],mode:'explorar',note:null,cl:null,drill:null,flip:null,marks:false});T.pendingPath=null;
 }
 function replay(path){
  const ch=new window.Chess();const ok=[];
@@ -85,7 +85,8 @@ function drawExplore(){
  const arrows=[];const nx=kids.find(x=>x.main)||kids[0];if(nx&&T.sel.length===0)arrows.push([nx.uci,'b']);
  T.sel.forEach((u,i)=>arrows.push([u,i?'r':'g']));
  if(LAL.academyArrows&&lastU)for(const a of LAL.academyArrows({u:T.path},T.path.length))arrows.push(a);
- T.B.set({fen:c.fen,last:lastU?[lastU.slice(0,2),lastU.slice(2,4)]:[],arrows,interactive:true,color:'both',badges:[]});
+ const pl=LAL.academyPlans&&LAL.academyPlans()&&LAL.academyPlans().forPath(T.id,T.path);
+ T.B.set({fen:c.fen,last:lastU?[lastU.slice(0,2),lastU.slice(2,4)]:[],arrows,marks:T.marks&&pl?pl.station.squares.map(q=>q.sq):[],interactive:true,color:'both',badges:[]});
  const over=c.ch.game_over?c.ch.game_over():c.ch.isGameOver&&c.ch.isGameOver();
  /* caminho */
  const crumbs=T.path.map((u,i)=>{const before=replay(T.path.slice(0,i));const key=TR.posKey(window.Chess,before.ch.fen());const n=tree.nodes.get(key);
@@ -111,6 +112,7 @@ function drawExplore(){
  $('#trside').innerHTML=`<div class="tr-head"><b>${head}</b></div>${T.path.length?`<p class="op-moves tr-path" id="trpath">${crumbs}</p>`:''}${tp}
   <h3 class="tr-h">${kids.length?'Opções nesta posição':'Opções'}</h3>${opts}
   ${T.sel.length===2?compareHTML(c):T.sel.length===1?'<p class="sm mut">Escolha mais uma resposta em “Comparar” para ver as duas lado a lado.</p>':kids.length>1?'<p class="sm mut">Dica: use “Comparar” em duas respostas para ver onde as variantes se separam.</p>':''}
+  ${LAL.openingPlanPanel?`<div class="tr-plan">${LAL.openingPlanPanel(T.id,T.path,{marks:T.marks})}</div>`:''}
   ${lesson?`<div class="tr-lesson">${lesson}</div>`:''}
   ${linesCompareHTML()}`;
  $('#trctl').innerHTML=`<div class="ctl-g"><button class="icon-btn" data-tr-nav="first" aria-label="Início" ${T.path.length?'':'disabled'}>${ico('first')}</button><button class="icon-btn" data-tr-nav="prev" aria-label="Voltar um lance" ${T.path.length?'':'disabled'}>${ico('prev')}</button><button class="icon-btn" data-tr-nav="next" aria-label="Seguir o ramo principal" ${nx&&!over?'':'disabled'}>${ico('next')}</button></div><button class="btn ghost sm" data-tr-flip>Virar o tabuleiro</button>`;
@@ -245,6 +247,8 @@ document.addEventListener('click',e=>{
  if(b=t.closest('[data-tr-nav]')){const k=b.dataset.trNav;if(k==='first')go(0);else if(k==='prev')go(T.path.length-1);else{forward()}return}
  if(t.closest('[data-tr-flip]')){T.flip=!(T.flip!=null?T.flip:T.tree.side==='b');after(T.tree);return}
  if(b=t.closest('[data-tr-goline]')){T.path=b.dataset.trGoline.split(' ').filter(Boolean);T.sel=[];note('');draw();return}
+ if(t.closest('[data-pl-marks]')){T.marks=!T.marks;draw();return}
+ if(b=t.closest('[data-pl-demo]')){const f=LAL.academyPlans().forPath(T.id,T.path);if(f){const base=f.station.ctx.ucis,dm=f.station.ctx['demo'+b.dataset.plDemo];T.path=[...base,...dm];T.sel=[];draw();note('<b>Exemplo de execução do plano.</b> Estes lances mostram como o plano pode ser realizado; o adversário pode escolher outro caminho.')}return}
  if(t.closest('[data-tr-linesum]')){T.linesOpen=!T.linesOpen;e.preventDefault();draw();return}
  if(t.closest('[data-tr-hint]')){T.drill.hint=!T.drill.hint;drawDrill();return}
  if(t.closest('[data-tr-show]')){T.drill.show=!T.drill.show;drawDrill();return}
@@ -257,5 +261,6 @@ document.addEventListener('change',e=>{
  const L=T.tree.entry.lines;T.cl=T.cl||[L[0].id,L[1].id];T.cl[+s.dataset.trLn]=s.value;T.linesOpen=true;draw();
 });
 
+LAL.treeOpenAt=(id,ucis)=>{T.pendingPath=ucis;T.id=null;S.ui.acaEntry=id;S.ui.acaTree=id;LAL.render();window.scrollTo(0,0)};
 Object.assign(LAL,{treeView:view,treeAfter:after,treeDraw:draw,_tree:{T,exList,startDrill,answer,drawDrill,step,cur}});
 }
