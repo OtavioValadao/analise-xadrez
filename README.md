@@ -5,6 +5,23 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## V3.8.0: Academia de Aberturas (fase 3: árvore de variantes e treino de respostas)
+
+Em Treino › Aberturas › (abertura) › **Árvore de variantes**, a abertura deixa de ser uma sequência única e vira um conjunto de ramificações.
+
+- **Árvore**: as linhas do catálogo são unidas por **posição**. A identidade de uma posição (`posKey`) inclui peças, lado a jogar, direitos de roque e casa de en passant (esta só conta se a captura for legal). Nome parecido de variante não vale. Tudo é calculado e validado com o chess.js; lance ilegal fica fora da árvore e vira erro de montagem.
+- **Explorar**: escolher um ramo, ver no tabuleiro, voltar a qualquer posição do caminho (os pontos de bifurcação ficam marcados), alternar ramos, jogar um lance livre no tabuleiro (fora do banco aparece um aviso, não um erro) e virar o tabuleiro. A explicação da fase 2 aparece para cada lance que a tem.
+- **Comparar**: duas respostas lado a lado (ideia, o que o adversário pretende, como continuam), com o **ponto em que se separam** e se voltam à mesma posição; também duas linhas quaisquer do catálogo.
+- **Transposições**: `data/opening-orders.json` lista ordens alternativas de lances (validadas); além disso, qualquer lance que chegue a uma posição já conhecida por outro caminho é reconhecido como transposição.
+- **Treinar respostas**: o app mostra uma posição em que você joga e você escolhe o lance. São aceitos o principal, as **alternativas** do repertório, **outras ordens de lances**, **transposições** e lances conhecidos da base do Lichess. Um lance legal fora disso **não é tratado como erro**: o feedback explica que é válido, mostra a ideia do lance principal, lista o que o seu lance faz no tabuleiro e avisa de ameaças táticas calculadas (peça que pode ser capturada sem recaptura). Dá para continuar estudando a linha escolhida na árvore. O histórico fica por usuário e por abertura (`S.acab.dr`).
+
+**Limitações do banco de variantes** (documentadas também na tela):
+- Cobre só as linhas do catálogo (3 aberturas) e 6 ordens alternativas; a teoria completa não está aqui.
+- As continuações da base do Lichess entram por prefixo de lances (até 6 por posição) e **não** reconhecem transposições dentro da própria base; não têm explicação pedagógica nem frequência de jogo (a ordem é pelo número de linhas na base) e os nomes estão em inglês.
+- O ramo principal é uma escolha editorial (linha popular mais antiga do catálogo), não uma avaliação.
+- Não há motor no treino: a única checagem tática é a captura imediata de uma peça sem recaptura equivalente. Um lance fora do repertório pode ser bom ou ruim; o app só diz que não o conhece.
+- “Alternativas equivalentes” são as que estão no catálogo, nas ordens cadastradas ou na base; não é feita uma busca de equivalência estratégica.
+
 ## V3.7.0: Academia de Aberturas (fase 2: fundamentos e explicação pedagógica)
 
 Cada lance das linhas principais da Italiana, da Siciliana (até a Najdorf e o Ataque Inglês) e da Índia do Rei tem uma explicação **lance a lance**, em três níveis (Iniciante, Intermediário, Avançado). O nível é gravado por usuário e começa pelo nível de aberturas dele.

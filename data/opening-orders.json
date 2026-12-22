@@ -1,0 +1,9 @@
+{"schema":1,"rev":"2026-12-fase3","note":"Ordens alternativas de lances que chegam às mesmas posições das linhas do catálogo. Cada ordem é validada com o chess.js; o aplicativo reconhece a transposição pela posição, não pelo nome.",
+"orders":[
+{"entry":"italiana","path":"1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.d3 Nf6 5.c3","name":"Giuoco Pianissimo, com 4.d3 primeiro","note":"4.d3 Nf6 5.c3 chega à mesma posição de 4.c3 Nf6 5.d3."},
+{"entry":"italiana","path":"1.Nf3 Nc6 2.e4 e5 3.Bc4 Bc5","name":"Giuoco Piano, começando com 1.Nf3","note":"1.Nf3 Nc6 2.e4 e5 chega à posição de 1.e4 e5 2.Nf3 Nc6."},
+{"entry":"italiana","path":"1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.d3 Bc5","name":"Dois Cavalos 4.d3 que vira Giuoco Pianissimo","note":"Depois de 4.d3 Bc5 a posição é a mesma de 3...Bc5 4.d3 Nf6."},
+{"entry":"siciliana","path":"1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 a6 5.Nc3 Nf6","name":"Najdorf com 4...a6 primeiro","note":"4...a6 5.Nc3 Nf6 chega à mesma posição de 4...Nf6 5.Nc3 a6."},
+{"entry":"india-do-rei","path":"1.d4 Nf6 2.c4 g6 3.Nc3 d6 4.e4 Bg7 5.Nf3","name":"Índia do Rei com ...d6 antes de ...Bg7","note":"3...d6 4.e4 Bg7 chega à posição de 3...Bg7 4.e4 d6."},
+{"entry":"india-do-rei","path":"1.Nf3 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.d4","name":"Índia do Rei começando com 1.Nf3","note":"1.Nf3 e depois d4 chega à posição de 1.d4 ... 5.Nf3."}
+]}

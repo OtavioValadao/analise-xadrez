@@ -682,6 +682,28 @@ details.more>summary::-webkit-details-marker{display:none}
 .aca-ls-c{display:flex;gap:8px;flex-wrap:wrap}
 .aca-ov{margin:8px 0}
 .aca-plans{margin:0 0 6px;padding-left:18px;display:grid;gap:6px;font-size:13.5px}
+.aca-treebtn{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.aca.tr{display:block}
+.tr .op-grid{width:100%}
+.tr-head{margin:0 0 6px}
+.tr-h{font-size:14px;margin:12px 0 6px}
+.tr-path{margin:0 0 8px}
+.tr-path .tr-fork{border-bottom:2px dashed var(--warn)}
+.tr-opts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tr-opt{display:flex;gap:8px;align-items:stretch}
+.tr-opt .lrow{flex:1;text-align:left}
+.tr-opt .chip{align-self:center;flex:none}
+.tr-tp,.tr-note,.tr-fb,.tr-q,.tr-cmp,.tr-lesson{padding:10px 12px;border-radius:12px;background:var(--sf2);margin:10px 0;font-size:14px;line-height:1.45}
+.tr-fb.ok{border-left:4px solid var(--good,#2e9e5b)}
+.tr-fb.neutro{border-left:4px solid var(--warn)}
+.tr-fb p,.tr-q p,.tr-cmp p{margin:0 0 6px}
+.tr-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tr-col{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.tr-col h4{margin:0 0 2px;font-size:14px}
+.tr-sel{display:grid;gap:6px;margin:0 0 8px}
+.tr-sel select{display:block;width:100%;min-height:40px;margin-top:2px}
+.tr-hint{padding:8px 10px;border-radius:10px;background:var(--bg)}
+@media(max-width:600px){.tr-cols{grid-template-columns:1fr}}
 .aca-list,.aca-lines{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .aca-card{display:grid;gap:3px;width:100%;text-align:left;padding:14px 16px;min-height:44px;cursor:pointer;border:1px solid var(--line)}
 .aca-card:hover{border-color:var(--acc)}
@@ -724,7 +746,9 @@ details.more>summary::-webkit-details-marker{display:none}
 <script src="js/openings.js"></script>
 <script src="js/opening-catalog.js"></script>
 <script src="js/opening-lessons.js"></script>
+<script src="js/opening-tree.js"></script>
 <script src="js/academy.js"></script>
+<script src="js/academy-tree.js"></script>
 <script src="js/models.js"></script>
 </body>
 </html>

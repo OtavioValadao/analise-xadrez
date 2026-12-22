@@ -12,20 +12,28 @@
 {
 const {S,esc,ico,kvU}=LAL;
 const C=window.LALCatalog,LS=window.LALLessons;
-let LES=null;/* lições pedagógicas (opcional): se não carregarem, o painel diz “ainda não disponível” */
+let LES=null,ORD=null,TREES=null;/* lições pedagógicas (opcional): se não carregarem, o painel diz “ainda não disponível” */
 let CAT=null,loading=null,failed=false;
 
 /* ---------- carga ---------- */
 function load(){
  if(CAT)return Promise.resolve(CAT);
  if(!loading)loading=Promise.all([fetch('data/opening-curriculum.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}),LAL.openingsLoad(),
-   fetch('data/opening-lessons.json').then(r=>r.ok?r.json():null).catch(()=>null)])
-  .then(([j,,lj])=>{CAT=C.build(j,{Chess:window.Chess});try{LES=lj&&LS?LS.build(lj,{Chess:window.Chess}):null}catch(e){LES=null}BASE.clear();failed=false;return CAT}).catch(e=>{loading=null;failed=true;throw e});
+   fetch('data/opening-lessons.json').then(r=>r.ok?r.json():null).catch(()=>null),
+   fetch('data/opening-orders.json').then(r=>r.ok?r.json():null).catch(()=>null)])
+  .then(([j,,lj,oj])=>{CAT=C.build(j,{Chess:window.Chess});ORD=oj&&oj.orders||[];TREES=null;try{LES=lj&&LS?LS.build(lj,{Chess:window.Chess}):null}catch(e){LES=null}BASE.clear();failed=false;return CAT}).catch(e=>{loading=null;failed=true;throw e});
  return loading;
 }
 function ensure(){if(!CAT&&!loading&&!failed)load().then(()=>{if(inAcademy())LAL.render()}).catch(()=>{if(inAcademy())LAL.render()})}
 const inAcademy=()=>S.route.v==='treino'&&S.ui.tsub==='aberturas';
 
+/* árvores de variantes (fase 3): montadas uma vez, a partir do catálogo e das ordens alternativas */
+function trees(){
+ if(TREES||!CAT||!window.LALTree)return TREES;
+ const db=LAL._opdb&&LAL._opdb();const base=db?db.lines.map(l=>({n:l.n,e:l.e,us:l.us||l.u.join(' ')})):null;
+ try{TREES=window.LALTree.build(CAT,{Chess:window.Chess,orders:ORD||[],base})}catch(e){TREES=null}
+ return TREES;
+}
 /* ---------- ligação com a base de aberturas ---------- */
 const BASE=new Map();
 /* posição nomeada mais profunda da linha (a partir do 3º lance, para não cair em “King's Pawn Game”) */
@@ -43,7 +51,7 @@ const save=()=>kvU('acab',S.acab);
 /* ao trocar de usuário o estado de tela recomeça das preferências dele */
 function sync(){
  if(S.ui.acaUser===S.user)return;S.ui.acaUser=S.user;const f=ST().f||{};
- Object.assign(S.ui,{acaQ:'',acaSide:f.side||'all',acaVs:f.vs||'all',acaCat:f.cat||'all',acaKind:f.kind||'all',acaEntry:null,acaHl:null});
+ Object.assign(S.ui,{acaQ:'',acaSide:f.side||'all',acaVs:f.vs||'all',acaCat:f.cat||'all',acaKind:f.kind||'all',acaEntry:null,acaHl:null,acaTree:null});
  if(S.ui.acaFrom){S.ui.acaFrom=false;S.ui.opSel=null}
 }
 const filt=()=>({q:S.ui.acaQ||'',side:S.ui.acaSide||'all',vs:S.ui.acaVs||'all',cat:S.ui.acaCat||'all'});
@@ -112,6 +120,7 @@ function entryView(e){
   ${side}<p style="margin:0 0 10px">${esc(e.summary)}</p>
   ${LES&&LES.entries.get(e.id)?`<details class="sheet aca-understand" open><summary><b>Entenda a abertura</b></summary>${lvChips()}<div id="acaOv">${entryLesson(e.id)}</div></details>`:''}
   <details class="sheet" open><summary><b>Ideias principais</b></summary><ul class="aca-ideas">${(e.ideas||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul></details>
+  ${trees()&&trees().get(e.id)?`<div class="aca-treebtn"><button class="btn pri" data-aca-tree="${esc(e.id)}">Árvore de variantes</button><span class="sm mut">Explore as ramificações, compare respostas e treine o que jogar em cada posição.</span></div>`:''}
   <p class="sm mut" style="margin:10px 0">${progTxt(e)}. Toque numa linha para ver no tabuleiro, explorar e treinar.</p>
   <div class="chips" role="group" aria-label="Tipo de linha" style="margin-bottom:12px">${kinds.map(k=>chip('aca-kind',k,k==='all'?'Todas':C.KINDS[k],S.ui.acaKind||'all')).join('')}</div>
   ${sec('own',L.own,e.side==='w'?'Sistemas de desenvolvimento e variantes que você escolhe jogar.':'Estruturas e variantes que você escolhe jogar de pretas.')}
@@ -124,10 +133,11 @@ function view(){
  if(failed)return `<div class="card empty"><h3>A Academia de Aberturas não carregou</h3><p>Verifique a conexão e tente de novo. Seus dados continuam salvos.</p><button class="btn pri" data-aca-retry>Tentar de novo</button></div>`;
  if(!CAT)return `<div class="card empty"><h3>Carregando a Academia de Aberturas…</h3><p>Na primeira vez são cerca de 100 KB. Depois fica guardada para uso offline.</p></div>`;
  if(S.ui.acaFrom&&S.ui.opSel&&LAL.openingStudy)return LAL.openingStudy(S.ui.opSel);
+ if(S.ui.acaTree&&LAL.treeView&&trees()&&trees().get(S.ui.acaTree))return LAL.treeView(trees().get(S.ui.acaTree));
  const e=S.ui.acaEntry&&CAT.byId.get(S.ui.acaEntry);
  return e?entryView(e):home();
 }
-function after(){if(S.ui.acaFrom&&S.ui.opSel&&LAL.openingSetup)LAL.openingSetup()}
+function after(){if(S.ui.acaTree&&LAL.treeAfter&&trees()&&trees().get(S.ui.acaTree)){LAL.treeAfter(trees().get(S.ui.acaTree));return}if(S.ui.acaFrom&&S.ui.opSel&&LAL.openingSetup)LAL.openingSetup()}
 function paint(){const el=document.getElementById('acaBody');if(el)el.innerHTML=body()}
 
 
@@ -161,9 +171,9 @@ function entryLesson(id){
  return `<p class="aca-ov">${esc(LS.pick(e.overview,lv))}</p>`+(e.plans&&e.plans.length?`<ul class="aca-plans">${e.plans.map(p=>`<li><b>${esc(p.t)}.</b> ${esc(LS.pick(p,lv))}</li>`).join('')}</ul>`:'');
 }
 /* painel exibido no lugar do balão quando se estuda uma linha pela Academia */
-function lessonPanel(l,i,N){
+function lessonPanel(l,i,N,o={}){
  const lv=lvOf();const play=!!(LAL._op&&LAL._op.play);
- const ctl=`<div class="aca-ls-c"><button class="btn ghost sm" data-aca-play>${play?'Pausar':'Reproduzir a linha'}</button>${i?`<button class="btn ghost sm" data-aca-rev>Rever este lance</button>`:''}</div>`;
+ const ctl=o.noctl?'':`<div class="aca-ls-c"><button class="btn ghost sm" data-aca-play>${play?'Pausar':'Reproduzir a linha'}</button>${i?`<button class="btn ghost sm" data-aca-rev>Rever este lance</button>`:''}</div>`;
  if(!i){
   const eid=S.ui.acaEntry;const body=eid&&LES&&LES.entries.get(eid)?entryLesson(eid):`<p class="sm mut">${LES?'A explicação desta abertura ainda não está disponível.':'As explicações não carregaram. A linha continua disponível.'}</p>`;
   return `<div class="aca-ls"><div class="aca-ls-h"><b>Posição inicial</b>${lvChips()}</div>${body}<p class="sm mut">Use as setas para avançar. Cada lance traz a sua explicação.</p>${ctl}</div>`;
@@ -182,6 +192,8 @@ function lessonPanel(l,i,N){
  }else body=`<p class="mut">A explicação pedagógica deste lance ainda não está disponível.</p>${f?factsHTML(f):''}`;
  return `<div class="aca-ls"><div class="aca-ls-h"><b>${title}</b>${lvChips()}</div>${body}${ctl}</div>`;
 }
+/* texto de um campo da lição para fenBefore+lance, no nível do usuário (null se não houver lição confiável) */
+function lessonText(fen,u,field){const L=LES&&LS?LES.find(fen,u):null;return L&&L[field]?LS.pick(L[field],lvOf()):null}
 /* setas extras: do lance até as peças adversárias que ele ataca (no máximo 2) */
 function lessonArrows(l,i){
  if(!i||!LS)return [];const f=LS.facts(window.Chess,fenAtPly(l,i-1),l.u[i-1]);if(!f)return [];
@@ -195,10 +207,10 @@ function startPlay(){
   if(O.i>=LAL.openingLen()){stopPlay();LAL.openingDraw();return}O.i++;LAL.openingDraw();if(O.i>=LAL.openingLen()){stopPlay();LAL.openingDraw()}},2200);LAL.openingDraw();
 }
 document.addEventListener('click',e=>{
- const t=e.target;if(!t.closest||!inAcademy())return;const O=LAL._op;let b;
- if(b=t.closest('[data-aca-lv]')){const a=ST();a.lv=+b.dataset.acaLv;save();if(document.getElementById('opbd')&&O.l)LAL.openingDraw();else{const ov=document.getElementById('acaOv');if(ov){ov.innerHTML=entryLesson(S.ui.acaEntry);document.querySelectorAll('[data-aca-lv]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.acaLv===lvOf())))}else LAL.render()}return}
+ const t=e.target;if(!t.closest||!inAcademy())return;const O=LAL._op;let b;const redraw=()=>S.ui.acaTree&&LAL.treeDraw?LAL.treeDraw():LAL.openingDraw();
+ if(b=t.closest('[data-aca-lv]')){const a=ST();a.lv=+b.dataset.acaLv;save();if(S.ui.acaTree&&LAL.treeDraw)LAL.treeDraw();else if(document.getElementById('opbd')&&O.l)LAL.openingDraw();else{const ov=document.getElementById('acaOv');if(ov){ov.innerHTML=entryLesson(S.ui.acaEntry);document.querySelectorAll('[data-aca-lv]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.acaLv===lvOf())))}else LAL.render()}return}
+ if(b=t.closest('[data-aca-det]')){e.preventDefault();const k=b.dataset.acaDet;OPEN()[k]=!OPEN()[k];redraw();return}
  if(!S.ui.acaFrom)return;
- if(b=t.closest('[data-aca-det]')){e.preventDefault();const k=b.dataset.acaDet;OPEN()[k]=!OPEN()[k];LAL.openingDraw();return}
  if(t.closest('[data-aca-play]')){if(O.play){stopPlay();LAL.openingDraw()}else startPlay();return}
  if(t.closest('[data-aca-rev]')){stopPlay();const i=O.i;O.i=Math.max(0,i-1);LAL.openingDraw();setTimeout(()=>{if(O.mode==='ver'&&O.i===i-1&&document.getElementById('opbd')){O.i=i;LAL.openingDraw()}},800);return}
  if(t.closest('[data-op-nav],[data-op-ply],[data-op-mode],[data-op-back]'))stopPlay();
@@ -210,8 +222,9 @@ document.addEventListener('click',e=>{
  if(!inAcademy())return;const t=e.target;const q=s=>t.closest(s);let b;
  if(q('[data-aca-retry]')){failed=false;loading=null;LAL.render();return}
  if(!CAT)return;
+ if(b=q('[data-aca-tree]')){S.ui.acaEntry=b.dataset.acaTree;S.ui.acaTree=b.dataset.acaTree;LAL.render();window.scrollTo(0,0);return}
  if(b=q('[data-aca-open]')){S.ui.acaEntry=b.dataset.acaOpen;S.ui.acaHl=null;LAL.render();window.scrollTo(0,0);return}
- if(q('[data-aca-back]')){S.ui.acaEntry=null;LAL.render();return}
+ if(q('[data-aca-back]')){S.ui.acaEntry=null;S.ui.acaTree=null;LAL.render();return}
  if(q('[data-aca-clear]')){Object.assign(S.ui,{acaQ:'',acaSide:'all',acaVs:'all',acaCat:'all'});remember();LAL.render();return}
  if(b=q('[data-aca-goside]')){Object.assign(S.ui,{acaEntry:null,acaSide:b.dataset.acaGoside,acaVs:'all',acaCat:'all',acaQ:''});remember();LAL.render();window.scrollTo(0,0);return}
  if(b=q('[data-aca-side]')){S.ui.acaSide=b.dataset.acaSide;if(S.ui.acaSide==='w')S.ui.acaVs='all';remember();paint();return}
@@ -220,5 +233,5 @@ document.addEventListener('click',e=>{
  if(b=q('[data-aca-kind]')){S.ui.acaKind=b.dataset.acaKind;remember();LAL.render();return}
 });
 
-Object.assign(LAL,{academyPanel:lessonPanel,academyArrows:lessonArrows,academyLessons:()=>LES,academyEntryLesson:entryLesson,academyLevelChips:lvChips,academyView:view,academyAfter:after,academyLoad:load,academyReady:()=>!!CAT,_aca:{cat:()=>CAT,baseOf,stateOf}});
+Object.assign(LAL,{academyFacts:(fen,u)=>{const f=LS&&LS.facts(window.Chess,fen,u);return f?factsHTML(f):''},academyTrees:trees,academyLessonText:lessonText,academyLv:lvOf,academyPanel:lessonPanel,academyArrows:lessonArrows,academyLessons:()=>LES,academyEntryLesson:entryLesson,academyLevelChips:lvChips,academyView:view,academyAfter:after,academyLoad:load,academyReady:()=>!!CAT,_aca:{cat:()=>CAT,baseOf,stateOf}});
 }

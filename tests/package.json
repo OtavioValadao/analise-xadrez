@@ -10,6 +10,7 @@
     "ui": "node ui.js",
     "academy": "node academy.js",
     "lessons": "node lessons.js",
+    "tree": "node tree.js",
     "upgrade": "node upgrade.js"
   },
   "devDependencies": {
