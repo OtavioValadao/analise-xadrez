@@ -12,6 +12,7 @@
     "lessons": "node lessons.js",
     "tree": "node tree.js",
     "plans": "node plans.js",
+    "adaptive": "node adaptive.js",
     "upgrade": "node upgrade.js"
   },
   "devDependencies": {

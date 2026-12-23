@@ -12,7 +12,7 @@
 {
 const {S,esc,ico,kvU}=LAL;
 const C=window.LALCatalog,LS=window.LALLessons;
-let LES=null,ORD=null,TREES=null,PLJ=null,GMJ=null,PLANS=null,GAMES=null;/* lições pedagógicas (opcional): se não carregarem, o painel diz “ainda não disponível” */
+let LES=null,ORD=null,TREES=null,PLJ=null,GMJ=null,PLANS=null,GAMES=null,ERJ=null,ACTX=null;/* lições pedagógicas (opcional): se não carregarem, o painel diz “ainda não disponível” */
 let CAT=null,loading=null,failed=false;
 
 /* ---------- carga ---------- */
@@ -23,8 +23,9 @@ function load(){
    fetch('data/opening-orders.json').then(r=>r.ok?r.json():null).catch(()=>null),
    fetch('data/opening-plans.json').then(r=>r.ok?r.json():null).catch(()=>null),
    fetch('data/model-games.json').then(r=>r.ok?r.json():null).catch(()=>null),
+   fetch('data/opening-errors.json').then(r=>r.ok?r.json():null).catch(()=>null),
    LAL.modelsLoad?LAL.modelsLoad().catch(()=>null):null])
-  .then(([j,,lj,oj,pj,gj])=>{CAT=C.build(j,{Chess:window.Chess});ORD=oj&&oj.orders||[];TREES=null;PLJ=pj;GMJ=gj;PLANS=null;GAMES=null;try{LES=lj&&LS?LS.build(lj,{Chess:window.Chess}):null}catch(e){LES=null}BASE.clear();failed=false;return CAT}).catch(e=>{loading=null;failed=true;throw e});
+  .then(([j,,lj,oj,pj,gj,ej])=>{ERJ=ej;ACTX=null;CAT=C.build(j,{Chess:window.Chess});ORD=oj&&oj.orders||[];TREES=null;PLJ=pj;GMJ=gj;PLANS=null;GAMES=null;try{LES=lj&&LS?LS.build(lj,{Chess:window.Chess}):null}catch(e){LES=null}BASE.clear();failed=false;return CAT}).catch(e=>{loading=null;failed=true;throw e});
  return loading;
 }
 function ensure(){if(!CAT&&!loading&&!failed)load().then(()=>{if(inAcademy())LAL.render()}).catch(()=>{if(inAcademy())LAL.render()})}
@@ -48,6 +49,13 @@ function games(){
  try{GAMES=window.LALPlans.buildGames(GMJ,{Chess:window.Chess,Tree:window.LALTree,trees:trees(),games:LAL._mddb().games,cat:CAT})}catch(e){GAMES=null}
  return GAMES;
 }
+/* contexto do treino adaptativo (fase 5): árvores, planos, lições, partidas e erros. Sem árvores não há treino; o resto é opcional */
+function adaptCtx(){
+ if(ACTX)return ACTX;const T=trees();if(!T||!window.LALAdapt)return null;
+ const P=plans(),G=games();let errors=ERJ;
+ try{if(errors&&P&&window.LALAdapt.checkErrors(errors,P).length)errors={stations:Object.fromEntries(Object.entries(errors.stations||{}).filter(([id,v])=>!window.LALAdapt.checkErrors({stations:{[id]:v}},P).length))}}catch(e){errors=null}
+ ACTX={Chess:window.Chess,Tree:window.LALTree,trees:T,cat:CAT,plans:P,games:G,lessons:LES,errors:P?errors:null,words:(fen,u)=>LAL.wordsU(fen,u)};return ACTX;
+}
 /* ---------- ligação com a base de aberturas ---------- */
 const BASE=new Map();
 /* posição nomeada mais profunda da linha (a partir do 3º lance, para não cair em “King's Pawn Game”) */
@@ -65,7 +73,7 @@ const save=()=>kvU('acab',S.acab);
 /* ao trocar de usuário o estado de tela recomeça das preferências dele */
 function sync(){
  if(S.ui.acaUser===S.user)return;S.ui.acaUser=S.user;const f=ST().f||{};
- Object.assign(S.ui,{acaQ:'',acaSide:f.side||'all',acaVs:f.vs||'all',acaCat:f.cat||'all',acaKind:f.kind||'all',acaEntry:null,acaHl:null,acaTree:null,acaGames:false,acaGame:null});
+ Object.assign(S.ui,{acaQ:'',acaSide:f.side||'all',acaVs:f.vs||'all',acaCat:f.cat||'all',acaKind:f.kind||'all',acaEntry:null,acaHl:null,acaTree:null,acaGames:false,acaGame:null,acaAd:null});
  if(S.ui.acaFrom){S.ui.acaFrom=false;S.ui.opSel=null}
 }
 const filt=()=>({q:S.ui.acaQ||'',side:S.ui.acaSide||'all',vs:S.ui.acaVs||'all',cat:S.ui.acaCat||'all'});
@@ -112,6 +120,7 @@ function body(){
 }
 function home(){
  return `<div class="aca"><div class="aca-search"><label class="lb" for="acaQ">Buscar abertura, defesa, código ECO ou lances</label><input class="f" id="acaQ" type="search" value="${esc(S.ui.acaQ||'')}" placeholder="ex.: siciliana, B90, e4 c5" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"></div>
+ ${adaptCtx()?`<p style="margin:0 0 12px"><button class="btn pri sm" data-aca-ad="">Treino adaptativo</button> <span class="sm mut">Exercícios que se ajustam ao seu desempenho, com revisão espaçada e indicadores por abertura.</span></p>`:''}
  ${games()&&games().list.length?`<p style="margin:0 0 12px"><button class="btn ghost sm" data-aca-games-of="">Partidas-modelo (${games().list.length})</button> <span class="sm mut">Partidas de jogadores fortes por abertura, variante, jogador, época, tema e dificuldade.</span></p>`:''}
  <div id="acaBody">${body()}</div>
  <p class="sm faint" style="margin-top:14px">O catálogo é o mesmo para todos e não depende das suas partidas. Seu progresso fica salvo só neste usuário, neste aparelho. Nomes e lances conferidos com a <a href="${esc((LAL.openingsMeta()||{}).url||'#')}" target="_blank" rel="noopener">base de aberturas do Lichess</a> (CC0).</p></div>`;
@@ -122,6 +131,10 @@ function lineRow(e,l){
  const main=`<span class="aca-ln"><b>${esc(l.name)}</b><span class="sm mut aca-san" title="${esc(l.san)}">${esc(words(l))}</span>${l.note?`<span class="sm faint">${esc(l.note)}</span>`:''}</span>
   <span class="aca-tags"><span class="tag ${KT[l.kind]==='n'?'n':KT[l.kind]==='g'?'g':'b'}">${esc(C.KINDS[l.kind])}</span>${l.eco?`<span class="tag n">${esc(l.eco)}</span>`:''}${ST_TXT[st]?`<span class="tag ${st==='dominado'?'g':''}"${st==='dominado'?'':' style="color:var(--warn)"'}>${ST_TXT[st]}</span>`:''}</span>`;
  return `<li style="padding-left:${Math.min(l.depth,3)*14}px" class="${hl?'aca-hl':''}">${b?`<button class="lrow aca-row" data-op="${esc(b.line.k)}" data-opc="${e.side}" data-op-from="academia" aria-label="Estudar ${esc(l.name)}">${main}</button>`:`<div class="lrow aca-row" aria-disabled="true">${main}</div>`}${b&&!b.exact?`<span class="sm faint aca-base">Estuda até: ${esc(b.line.n)}</span>`:''}</li>`;
+}
+function adaptSection(e){
+ if(!adaptCtx())return '';
+ return `<p style="margin:10px 0"><button class="btn pri sm" data-aca-ad="${esc(e.id)}">Treinar esta abertura de forma adaptativa</button></p>`;
 }
 function planSection(e){
  const P=plans();const L=P?P.byEntry(e.id):[];if(!L.length)return '';
@@ -149,7 +162,7 @@ function entryView(e){
   ${LES&&LES.entries.get(e.id)?`<details class="sheet aca-understand" open><summary><b>Entenda a abertura</b></summary>${lvChips()}<div id="acaOv">${entryLesson(e.id)}</div></details>`:''}
   <details class="sheet" open><summary><b>Ideias principais</b></summary><ul class="aca-ideas">${(e.ideas||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul></details>
   ${trees()&&trees().get(e.id)?`<div class="aca-treebtn"><button class="btn pri" data-aca-tree="${esc(e.id)}">Árvore de variantes</button><span class="sm mut">Explore as ramificações, compare respostas e treine o que jogar em cada posição.</span></div>`:''}
-  ${planSection(e)}${gameSection(e)}
+  ${adaptSection(e)}${planSection(e)}${gameSection(e)}
   <p class="sm mut" style="margin:10px 0">${progTxt(e)}. Toque numa linha para ver no tabuleiro, explorar e treinar.</p>
   <div class="chips" role="group" aria-label="Tipo de linha" style="margin-bottom:12px">${kinds.map(k=>chip('aca-kind',k,k==='all'?'Todas':C.KINDS[k],S.ui.acaKind||'all')).join('')}</div>
   ${sec('own',L.own,e.side==='w'?'Sistemas de desenvolvimento e variantes que você escolhe jogar.':'Estruturas e variantes que você escolhe jogar de pretas.')}
@@ -164,10 +177,11 @@ function view(){
  if(S.ui.acaFrom&&S.ui.opSel&&LAL.openingStudy)return LAL.openingStudy(S.ui.opSel);
  if(S.ui.acaTree&&LAL.treeView&&trees()&&trees().get(S.ui.acaTree))return LAL.treeView(trees().get(S.ui.acaTree));
  if((S.ui.acaGames||S.ui.acaGame)&&LAL.gamesView&&games())return LAL.gamesView();
+ if(S.ui.acaAd&&LAL.adView&&adaptCtx())return LAL.adView();
  const e=S.ui.acaEntry&&CAT.byId.get(S.ui.acaEntry);
  return e?entryView(e):home();
 }
-function after(){if((S.ui.acaGames||S.ui.acaGame)&&LAL.gamesAfter&&games()){LAL.gamesAfter();return}if(S.ui.acaTree&&LAL.treeAfter&&trees()&&trees().get(S.ui.acaTree)){LAL.treeAfter(trees().get(S.ui.acaTree));return}if(S.ui.acaFrom&&S.ui.opSel&&LAL.openingSetup)LAL.openingSetup()}
+function after(){if(S.ui.acaAd&&LAL.adAfter&&adaptCtx()){LAL.adAfter();return}if((S.ui.acaGames||S.ui.acaGame)&&LAL.gamesAfter&&games()){LAL.gamesAfter();return}if(S.ui.acaTree&&LAL.treeAfter&&trees()&&trees().get(S.ui.acaTree)){LAL.treeAfter(trees().get(S.ui.acaTree));return}if(S.ui.acaFrom&&S.ui.opSel&&LAL.openingSetup)LAL.openingSetup()}
 function paint(){const el=document.getElementById('acaBody');if(el)el.innerHTML=body()}
 
 
@@ -237,8 +251,8 @@ function startPlay(){
   if(O.i>=LAL.openingLen()){stopPlay();LAL.openingDraw();return}O.i++;LAL.openingDraw();if(O.i>=LAL.openingLen()){stopPlay();LAL.openingDraw()}},2200);LAL.openingDraw();
 }
 document.addEventListener('click',e=>{
- const t=e.target;if(!t.closest||!inAcademy())return;const O=LAL._op;let b;const redraw=()=>S.ui.acaTree&&LAL.treeDraw?LAL.treeDraw():S.ui.acaGame&&LAL.gamesDraw?LAL.gamesDraw():LAL.openingDraw();
- if(b=t.closest('[data-aca-lv]')){const a=ST();a.lv=+b.dataset.acaLv;save();if(S.ui.acaTree&&LAL.treeDraw)LAL.treeDraw();else if(S.ui.acaGame&&LAL.gamesDraw)LAL.gamesDraw();else if(document.getElementById('opbd')&&O.l)LAL.openingDraw();else{const ov=document.getElementById('acaOv');if(ov){ov.innerHTML=entryLesson(S.ui.acaEntry);document.querySelectorAll('[data-aca-lv]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.acaLv===lvOf())))}else LAL.render()}return}
+ const t=e.target;if(!t.closest||!inAcademy())return;const O=LAL._op;let b;const redraw=()=>S.ui.acaTree&&LAL.treeDraw?LAL.treeDraw():S.ui.acaGame&&LAL.gamesDraw?LAL.gamesDraw():S.ui.acaAd&&LAL.adDraw?LAL.adDraw():LAL.openingDraw();
+ if(b=t.closest('[data-aca-lv]')){const a=ST();a.lv=+b.dataset.acaLv;save();if(S.ui.acaTree&&LAL.treeDraw)LAL.treeDraw();else if(S.ui.acaGame&&LAL.gamesDraw)LAL.gamesDraw();else if(S.ui.acaAd&&LAL.adDraw)LAL.adDraw();else if(document.getElementById('opbd')&&O.l)LAL.openingDraw();else{const ov=document.getElementById('acaOv');if(ov){ov.innerHTML=entryLesson(S.ui.acaEntry);document.querySelectorAll('[data-aca-lv]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.acaLv===lvOf())))}else LAL.render()}return}
  if(b=t.closest('[data-aca-det]')){e.preventDefault();const k=b.dataset.acaDet;OPEN()[k]=!OPEN()[k];redraw();return}
  if(!S.ui.acaFrom)return;
  if(t.closest('[data-aca-play]')){if(O.play){stopPlay();LAL.openingDraw()}else startPlay();return}
@@ -266,5 +280,5 @@ document.addEventListener('click',e=>{
  if(b=q('[data-aca-kind]')){S.ui.acaKind=b.dataset.acaKind;remember();LAL.render();return}
 });
 
-Object.assign(LAL,{academyPlans:plans,academyGames:games,academyFacts:(fen,u)=>{const f=LS&&LS.facts(window.Chess,fen,u);return f?factsHTML(f):''},academyTrees:trees,academyLessonText:lessonText,academyLv:lvOf,academyPanel:lessonPanel,academyArrows:lessonArrows,academyLessons:()=>LES,academyEntryLesson:entryLesson,academyLevelChips:lvChips,academyView:view,academyAfter:after,academyLoad:load,academyReady:()=>!!CAT,_aca:{cat:()=>CAT,baseOf,stateOf}});
+Object.assign(LAL,{academyAdaptCtx:adaptCtx,academyPlans:plans,academyGames:games,academyFacts:(fen,u)=>{const f=LS&&LS.facts(window.Chess,fen,u);return f?factsHTML(f):''},academyTrees:trees,academyLessonText:lessonText,academyLv:lvOf,academyPanel:lessonPanel,academyArrows:lessonArrows,academyLessons:()=>LES,academyEntryLesson:entryLesson,academyLevelChips:lvChips,academyView:view,academyAfter:after,academyLoad:load,academyReady:()=>!!CAT,_aca:{cat:()=>CAT,baseOf,stateOf}});
 }
