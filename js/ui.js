@@ -243,7 +243,7 @@ Object.assign(LAL,{NAV,parseHash,go});
 /* ================= renderização ================= */
 let rT=null;
 function scheduleRender(now){
- const live=['painel','partidas','analise','plano'].includes(S.route.v)||(S.route.v==='treino'&&LAL.trainerIdle&&LAL.trainerIdle())||(S.route.v==='partida'&&S.view&&!S.view.hadAna&&S.ana.get(S.view.key));
+ const live=['painel','partidas','analise','plano'].includes(S.route.v)||(S.route.v==='treino'&&LAL.trainerIdle&&LAL.trainerIdle())||(S.route.v==='treino'&&LAL.rpLive&&LAL.rpLive())||(S.route.v==='partida'&&S.view&&!S.view.hadAna&&S.ana.get(S.view.key));
  if(!live){updBadges();return}
  clearTimeout(rT);rT=setTimeout(render,now?0:1200);
 }
@@ -324,6 +324,7 @@ VIEWS.painel=function(){
  return `<div class="pg-h"><div><h1>${title}</h1><p>${G.length} partidas sincronizadas · ${A.length} analisadas${pend?` · ${pend} na fila`:''}</p></div><div class="chips">${rch}</div></div>
  ${sess&&sess.total?`<div class="card" style="margin-bottom:16px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;background:linear-gradient(120deg,var(--acc2),var(--sf) 70%)"><div style="flex:1 1 320px"><div class="sm" style="color:var(--accink);font-weight:700">Treino de hoje · ${sess.mins}</div><h2 style="margin:4px 0 8px">${sess.done>=sess.total?'Sessão concluída':top?`Foco: ${esc(TAGS[top.t].n.toLowerCase())}`:'Posições das suas partidas'}</h2><div class="sessbar" role="img" aria-label="${sess.done} de ${sess.total} posições">${sess.marks}</div><div class="sm mut" style="margin-top:6px">${sess.done} de ${sess.total} posições${sess.done>=sess.total?` · ${sess.ok} certas`:''}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn pri" href="#treino" data-tsub="sessao">${ico('target')}${sess.done>=sess.total?'Ver resultado':sess.done?'Continuar':'Começar'}</a><a class="btn" href="#plano">Ver evolução</a></div></div>`:''}
  ${A.length&&LAL.recommend?LAL.recCard(LAL.recommend(),{compact:true}):''}
+ ${LAL.rpCard?LAL.rpCard():''}
  <div class="grid g4" style="margin-bottom:16px">
   <div class="card kpi"><div class="l">Rating ${CLN[mc]||''}<span class="faint">oficial</span></div><div class="v num">${cur??'–'}</div>${d30!=null?delta(d30,'up')+' <span class="sm mut">em 30 dias</span>':'<span class="sm mut">dado da API</span>'}${spark(GC.slice(0,60).reverse().map(g=>g.elo),'var(--acc)')}</div>
   <div class="card kpi"><div class="l">Precisão estimada<span class="faint">motor · últimas 20</span></div><div class="v num">${acc!=null?fmt(acc,1)+'%':'–'}</div>${accP!=null?delta(acc-accP,'up',' pts',1)+' <span class="sm mut">vs. 20 anteriores</span>':'<span class="sm mut">calculada pelo Stockfish</span>'}${spark(A.slice(0,40).reverse().map(x=>x.a.sum.acc||0),'var(--win)')}</div>
@@ -412,6 +413,7 @@ VIEWS.partida=function(){
  const hasG=ok&&LAL.guidedCount&&LAL.guidedCount(g);const mode=V0mode();
  const meta=`${esc(CLN[g.cls]+' '+fmtTC(g.tc)+' · '+fdate(g.ts))}${ok?` · <span class="acc-h" title="${esc(accHelp(a))}">precisão ${fmt(a.sum.acc,1)}% (motor)</span>`:''}${g.offAcc!=null?` · <span title="Informada pela API; método não público">oficial ${fmt(g.offAcc,1)}%</span>`:''}`;
  return `<header class="vhd"><a href="#partidas" class="icon-btn vhd-b" aria-label="Voltar para Partidas">${ico('back','',18)}</a><div class="vhd-t"><h1><span class="${g.res}">${RES[g.res]}</span> contra ${esc(g.opp)}</h1><p title="${esc(g.opening)} · ${CLN[g.cls]} ${esc(fmtTC(g.tc))} · ${fdate(g.ts)} ${ftime(g.ts)}${HOW[g.how]?' · '+HOW[g.how]:''}">${meta} · ${esc(g.opening)}</p></div>${g.url?`<a class="icon-btn" href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="Abrir no site de origem" title="Abrir no site de origem">${ico('ext')}</a>`:''}</header>
+ ${LAL.rpGameLine?LAL.rpGameLine(g):''}
  <div class="seg vmodes" role="tablist" aria-label="Modo de estudo">${hasG?`<button role="tab" data-vmode="guided" aria-selected="false" title="Revisão guiada: você responde nos momentos decisivos">Revisão guiada</button>`:''}<button role="tab" data-vmode="free" aria-selected="${mode==='free'}">Análise livre</button><button role="tab" data-vmode="line" aria-selected="${mode==='line'}" ${ok?'':'disabled'}>Melhor linha</button></div>
  <div class="vw"><div>
   <div class="players" style="margin-bottom:6px">${pbar(S.view.flip?bot:top)}</div>

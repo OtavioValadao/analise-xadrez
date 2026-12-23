@@ -329,6 +329,9 @@ function buildSession(st,ctx,o={}){
  const mode=o.mode||'misto',axOK=ax=>mode==='memoria'?ax==='mem':mode==='compreensao'?ax==='und':true,onlyRev=mode==='revisao';
  const all=seeds(ctx).filter(s=>(!o.entry||s.entry===o.entry)&&axOK(KINDS[s.kind].ax)&&(s.kind!=='error'||(ctx.errors&&ctx.errors.stations&&ctx.errors.stations[s.st.id])));
  const byId=new Map(all.map(s=>[s.id,s]));const plan=[],used=new Set(),kc={};
+ /* fase 6: o repertório pessoal pesa o conteúdo novo (linha evitada = 0; preferida/preparada = 2; abertura escolhida = 1,5) */
+ const lineW=o.lineW||{},entryW=o.entryW||{};
+ const pw=s=>{let w=entryW[s.entry]||1;const L=(s.lines||[]).filter(x=>lineW[x]!=null);if(L.length){if(L.length===(s.lines||[]).length&&L.every(x=>lineW[x]===0))return 0;if(L.some(x=>lineW[x]>1))w*=2}return w};
  const info=s=>{const ax=KINDS[s.kind].ax;const th=effTheta(st,s.entry,ax,pr,s.kind);const sk=status(st,x=>x.e===s.entry&&x.k===s.kind),se=status(st,x=>x.e===s.entry&&x.ax===ax);
   const lvl=sk.lv==='dificuldade'||se.lv==='dificuldade'?'dificuldade':sk.lv==='dominio'||se.lv==='dominio'?'dominio':'normal';return {th,tier:tierOf(th),lvl}};
  const push=(s,why,extra={})=>{if(used.has(s.id)||plan.length>=n)return false;const i=info(s);
@@ -348,14 +351,14 @@ function buildSession(st,ctx,o={}){
  for(const sg of struggling){let k=0;for(const s of rnd.shuffle(all.filter(x=>x.entry===sg.entry&&KINDS[x.kind].ax===sg.ax&&x.minTier===0&&!x.rare&&x.d<.45))){if(k>=2)break;const it=st.it[s.id];if(it&&it.cf>.8)continue;if(push(s,'fundamento'))k++}}
  /* 4. conteúdo novo ou pouco consolidado, perto do nível atual */
  const ws=[];for(const s of all){if(used.has(s.id))continue;const i=info(s);if(s.minTier>i.tier)continue;
-  const it=st.it[s.id];const nov=!it?1:it.cf<.6?1.3:it.due>now?.12:.7;
-  const dist=(s.d*2-i.th)/.45;let w=Math.exp(-dist*dist/2)*(KW[i.tier][s.kind]||0)*nov;
+  const pwv=pw(s);if(pwv===0)continue;const it=st.it[s.id];const nov=!it?1:it.cf<.6?1.3:it.due>now?.12:.7;
+  const dist=(s.d*2-i.th)/.45;let w=Math.exp(-dist*dist/2)*(KW[i.tier][s.kind]||0)*nov*pwv;
   if(i.lvl==='dominio'&&(s.crit||s.rare))w*=3;if(i.lvl==='dificuldade'&&s.d>.5)w*=.3;
   if(w>1e-4)ws.push({s,w})}
  while(plan.length<n&&ws.length){const tot=ws.reduce((a,x)=>a+x.w,0);let r=rnd()*tot,k=0;for(;k<ws.length-1;k++){r-=ws[k].w;if(r<=0)break}
   const [x]=ws.splice(k,1);push(x.s,x.s.crit?'critica':'novo')}
  /* 5. se faltar conteúdo novo, completa com o que está menos consolidado */
- if(plan.length<n){for(const s of all){if(plan.length>=n)break;if(!used.has(s.id)&&s.minTier<=info(s).tier)push(s,'novo')}}
+ if(plan.length<n){for(const s of all){if(plan.length>=n)break;if(!used.has(s.id)&&s.minTier<=info(s).tier&&pw(s)>0)push(s,'novo')}}
  const exs=[];const build=p=>{const ex=make(ctx,p.seed,{rnd,tier:Math.max(p.tier,p.seed.minTier),support:p.support});if(ex){ex.why=p.why;ex.hintMode=p.hintMode;ex.lvl=p.lvl;ex.late=p.late;exs.push(ex)}};
  plan.forEach(build);
  /* exercícios que não puderam ser montados são trocados por outros do mesmo nível */

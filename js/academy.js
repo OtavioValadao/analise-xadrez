@@ -73,7 +73,7 @@ const save=()=>kvU('acab',S.acab);
 /* ao trocar de usuário o estado de tela recomeça das preferências dele */
 function sync(){
  if(S.ui.acaUser===S.user)return;S.ui.acaUser=S.user;const f=ST().f||{};
- Object.assign(S.ui,{acaQ:'',acaSide:f.side||'all',acaVs:f.vs||'all',acaCat:f.cat||'all',acaKind:f.kind||'all',acaEntry:null,acaHl:null,acaTree:null,acaGames:false,acaGame:null,acaAd:null});
+ Object.assign(S.ui,{acaQ:'',acaSide:f.side||'all',acaVs:f.vs||'all',acaCat:f.cat||'all',acaKind:f.kind||'all',acaEntry:null,acaHl:null,acaTree:null,acaGames:false,acaGame:null,acaAd:null,acaRp:null});
  if(S.ui.acaFrom){S.ui.acaFrom=false;S.ui.opSel=null}
 }
 const filt=()=>({q:S.ui.acaQ||'',side:S.ui.acaSide||'all',vs:S.ui.acaVs||'all',cat:S.ui.acaCat||'all'});
@@ -120,6 +120,7 @@ function body(){
 }
 function home(){
  return `<div class="aca"><div class="aca-search"><label class="lb" for="acaQ">Buscar abertura, defesa, código ECO ou lances</label><input class="f" id="acaQ" type="search" value="${esc(S.ui.acaQ||'')}" placeholder="ex.: siciliana, B90, e4 c5" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"></div>
+ ${adaptCtx()&&LAL.rpView?`<p style="margin:0 0 12px"><button class="btn pri sm" data-aca-rp="rep">Repertório pessoal</button> <button class="btn sm" data-aca-rp="rec">Recomendações</button> <button class="btn sm" data-aca-rp="evo">Evolução por abertura</button> <span class="sm mut">Escolha o que jogar e estudar e compare com as suas partidas.</span></p>`:''}
  ${adaptCtx()?`<p style="margin:0 0 12px"><button class="btn pri sm" data-aca-ad="">Treino adaptativo</button> <span class="sm mut">Exercícios que se ajustam ao seu desempenho, com revisão espaçada e indicadores por abertura.</span></p>`:''}
  ${games()&&games().list.length?`<p style="margin:0 0 12px"><button class="btn ghost sm" data-aca-games-of="">Partidas-modelo (${games().list.length})</button> <span class="sm mut">Partidas de jogadores fortes por abertura, variante, jogador, época, tema e dificuldade.</span></p>`:''}
  <div id="acaBody">${body()}</div>
@@ -177,6 +178,7 @@ function view(){
  if(S.ui.acaFrom&&S.ui.opSel&&LAL.openingStudy)return LAL.openingStudy(S.ui.opSel);
  if(S.ui.acaTree&&LAL.treeView&&trees()&&trees().get(S.ui.acaTree))return LAL.treeView(trees().get(S.ui.acaTree));
  if((S.ui.acaGames||S.ui.acaGame)&&LAL.gamesView&&games())return LAL.gamesView();
+ if(S.ui.acaRp&&LAL.rpView&&adaptCtx())return LAL.rpView();
  if(S.ui.acaAd&&LAL.adView&&adaptCtx())return LAL.adView();
  const e=S.ui.acaEntry&&CAT.byId.get(S.ui.acaEntry);
  return e?entryView(e):home();

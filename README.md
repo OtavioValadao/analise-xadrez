@@ -5,6 +5,25 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
+## Fase 6 (candidata, ainda não publicada): repertório pessoal e evolução do jogador
+
+Em Treino › Aberturas há agora **Repertório pessoal**, **Recomendações** e **Evolução por abertura**. A lógica está em `js/opening-repertoire.js` (módulo puro, testado em Node); a tela e a ligação com o resto do app, em `js/academy-repertoire.js`. A versão do app (`sw.js`) **não foi alterada**: a publicação depende de autorização.
+
+- **Repertório pessoal** (aba “Meu repertório”): para brancas e pretas o usuário escolhe *quero jogar* ou *quero estudar* (pode ser uma abertura que nunca jogou) e, dentro de cada uma, marca linhas: **variante preferida** (só nas suas variantes), **resposta a preparar** (só nas respostas do adversário) e **evitar** (qualquer linha). As escolhas não dependem das partidas. “Preferida” e “Preparar” dobram o peso dessas linhas no treino adaptativo, “Evitar” as tira do conteúdo novo e uma abertura escolhida pesa 1,5×.
+- **Partidas reais** (aba “Partidas reais”): cada partida importada é lida pela árvore da Academia (inclusive transposições). Mostra, por abertura e por lado (você joga × você enfrenta): resultados, variantes usadas com o estado delas no treino, saídas da teoria que custaram 10+ pontos de chance de vitória, respostas do adversário que causam dificuldade (2+ partidas, abaixo de 50%), posições em que a vantagem (60%+) caiu para 45% ou menos, e as aberturas mais jogadas, inclusive as que o catálogo ainda não cobre. As quedas de chance usam as avaliações que o app já calcula (motor): sem análise da partida, esse dado não aparece.
+- **Recomendações**: nunca sem dados. Cada uma mostra os números em que se baseia e a origem (partidas, treino, motor ou escolha do usuário): joga a abertura sem conhecer as respostas do adversário (3+ partidas); enfrenta a abertura com frequência (3+ partidas e 15%+ das partidas daquela cor); entra em posições sem conhecer os planos (3+ partidas e reconhecimento de planos abaixo de 60% ou sem dados); conhece a linha principal mas tem dificuldade numa variante secundária; saída repetida da teoria com queda de chance (2+ partidas); resposta do adversário que causa dificuldade; perda de vantagem (2+ partidas); abertura ou linha escolhida ainda sem treino; linha evitada que apareceu nas partidas; 3+ revisões vencidas; abertura muito jogada fora do catálogo (só informação). Dá para dispensar uma recomendação por 30 dias. Elas são recalculadas a cada tela e, depois da sincronização, a tela atualiza sozinha.
+- **Evolução por abertura**: quatro estados diferentes, cada um com critério visível. **Estudada** (4+ exercícios e 1+ variante vista), **memorizada** (60%+ das variantes memorizadas com revisão espaçada e 70%+ de acerto de lances), **compreendida** (planos reconhecidos em 70%+, 8+ exercícios de compreensão em 2+ dias, 65%+ de acerto) e **aplicada com sucesso** (4+ partidas jogadas *depois* de começar a estudar, 50%+ de aproveitamento e no máximo 30% de saídas da teoria que custaram chances). Mais seis indicadores: conhecimento básico, variantes estudadas, reconhecimento de planos, desempenho nos exercícios, retenção e aplicação nas partidas. Partidas anteriores ao estudo são contadas à parte.
+- **Integração, sem duplicar indicadores**: cartão “Aberturas: o que estudar a seguir” no Painel e na Evolução (resumo e diagnóstico) com só a principal recomendação (precisão, erros graves e fases continuam sendo os do app); linha da Academia na análise de cada partida (abertura, se está no repertório, onde saiu da teoria); link em Análise › Repertório; o treino adaptativo usa o repertório como peso. Os números de precisão vêm do motor e de `learnLevel`, como antes.
+- **Privacidade e persistência**: tudo em `S.acab.rp` (chave `acab:<usuário>` do armazenamento por usuário, junto do progresso já existente, sem migração). Outro usuário nunca vê escolhas, linhas marcadas, recomendações dispensadas, treino nem partidas. Dados corrompidos no armazenamento são reparados ao abrir.
+
+**Limitações da fase 6:**
+- O catálogo tem 3 aberturas (Italiana, Siciliana, Índia do Rei). Aberturas fora dele aparecem só como informação; não há “sistemas” (como um anti-Siciliana) para estudar do lado de quem enfrenta: a recomendação leva ao estudo da própria abertura enfrentada.
+- “Aplicada com sucesso” mede resultado e saídas custosas, não a qualidade dos lances depois da teoria; poucas partidas dão pouca confiança (por isso o mínimo de 4).
+- Queda de chance e perda de vantagem dependem de a partida estar analisada pelo motor; partidas ainda na fila ficam de fora desses indicadores.
+- Os limiares (3 partidas, 15%, 10 pontos, 60% → 45%, 30 dias) são convenções fixas, não calibradas por pessoa.
+- O cartão do Painel só carrega o conteúdo da Academia (cerca de 100 KB mais a base de aberturas) para quem já escolheu aberturas ou fez exercícios; para os demais é um convite estático, sem consumo de rede extra.
+- A tela de recomendações mostra as 6 mais importantes e deixa o resto em “Ver mais”.
+
 ## V3.10.0: Academia de Aberturas (fase 5: treinamento adaptativo)
 
 Em Treino › Aberturas › **Treino adaptativo** (também na entrada de cada abertura) há sessões de 10 exercícios que mudam de profundidade, tipo e dificuldade conforme o seu desempenho. A lógica está em `js/opening-adaptive.js` (módulo puro, testado em Node); a tela, em `js/academy-adaptive.js`. Dados do usuário em `S.acab.ad` (por usuário, neste aparelho).
@@ -288,6 +307,7 @@ Os dados ficam salvos no navegador (IndexedDB), separados por usuário; nada é 
 - `data/openings.json`, `tools/build-openings.js`: base de aberturas (lichess-org/chess-openings, CC0) e o conversor
 - `js/models.js`, `data/models.json`, `tools/build-models.js`: partidas de referência (brianerdelyi/ChessPGN, CC0), tela e conversor
 - `js/opening-adaptive.js`, `js/academy-adaptive.js`, `data/opening-errors.json`, `tools/build-errors.js`: treinamento adaptativo (fase 5)
+- `js/opening-repertoire.js`, `js/academy-repertoire.js`: repertório pessoal, partidas reais, recomendações e evolução por abertura (fase 6)
 - `js/opening-plans.js`, `js/academy-games.js`, `data/opening-plans.json`, `data/model-games.json`, `tools/build-plans.js`, `tools/build-games.js`: planos por posição e partidas-modelo (fase 4)
 - `js/dev.js`: análise, evolução, diagnóstico, diário, configurações, PWA e início
 - `sw.js`, `manifest.webmanifest`, `icons/`: instalação e uso sem internet

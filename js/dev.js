@@ -234,7 +234,8 @@ function nextActivity(A,band){
 }
 
 /* ================= evolução ================= */
-VIEWS.plano=function(){
+VIEWS.plano=function(){const _h=VIEWS.planoBase();return _h+(S.ui.psub==='resumo'||S.ui.psub==='diagnostico'?(LAL.rpCard?LAL.rpCard():''):'')};
+VIEWS.planoBase=function(){
  const A=analysed(),G=myGames();if(S.ui.psub==='competencias')S.ui.psub='diagnostico';const sub=S.ui.psub;
  const mc=mainClass(G),cur=curRating(mc)||1000;const band=BANDS.find(b=>cur<b.max);
  const head=`<div class="pg-h"><div><h1>Evolução</h1><p>Rating em ${CLN[mc]}: ${cur} · faixa ${band.nome} · ${A.length} partidas analisadas.</p></div>${seg('psub',sub,[['trilha','Trilha'],['resumo','Resumo'],['diagnostico','Diagnóstico'],['diario','Diário'],['plano','Plano']])}</div>`;

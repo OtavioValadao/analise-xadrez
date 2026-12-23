@@ -28,7 +28,8 @@ const tierNow=(entry,ax)=>A.tierOf(A.thetaOf(ST(),entry||'*',ax,profile().theta)
 /* ---------- sessão ---------- */
 function start(mode,entry){
  const c=ctx();if(!c)return;const st=ST();const pr=profile();
- const B=A.buildSession(st,c,{now:Date.now(),n:10,prior:pr.theta,mode,entry:entry||null,rnd:A.rng(Date.now()%100003)});
+ const rw=LAL.rpAdaptOpts?LAL.rpAdaptOpts():{};
+ const B=A.buildSession(st,c,{now:Date.now(),n:10,prior:pr.theta,mode,entry:entry||null,rnd:A.rng(Date.now()%100003),lineW:rw.lineW,entryW:rw.entryW});
  const L=B.exercises;
  if(!L.length){S.ui.acaAdMsg=mode==='revisao'?'Nenhuma revisão vencida agora. Volte amanhã ou comece uma sessão normal.':'Não foi possível montar exercícios. Tente outra abertura.';D.run=null;LAL.render();return}
  D.run={q:L,i:0,notes:B.notes,done:[],again:[],mode,entry:entry||'',t0:Date.now()};D.sum=null;D.res=null;D.hint=false;S.ui.acaAd='run';S.ui.acaAdMsg='';LAL.render();window.scrollTo(0,0);

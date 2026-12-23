@@ -4,7 +4,7 @@
    - API pública de partidas: nunca interceptada nem guardada aqui (o app guarda os dados no IndexedDB). */
 const VERSION='v3.10.0';
 const SHELL='lal-shell-'+VERSION,ENGINE='lal-engine-1',FONTS='lal-fonts-1';
-const FILES=['./','index.html','chess.js','js/core.js','js/coach.js','js/ui.js','js/train.js','js/dev.js','js/plan.js','js/learn.js','js/openings.js','data/openings.json','js/opening-catalog.js','js/opening-lessons.js','js/opening-tree.js','js/academy-tree.js','js/opening-plans.js','js/academy-games.js','js/opening-adaptive.js','js/academy-adaptive.js','data/opening-errors.json','data/opening-plans.json','data/model-games.json','data/models.json','data/opening-orders.json','data/opening-lessons.json','js/academy.js','data/opening-curriculum.json','js/models.js','data/models.json','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+const FILES=['./','index.html','chess.js','js/core.js','js/coach.js','js/ui.js','js/train.js','js/dev.js','js/plan.js','js/learn.js','js/openings.js','data/openings.json','js/opening-catalog.js','js/opening-lessons.js','js/opening-tree.js','js/academy-tree.js','js/opening-plans.js','js/academy-games.js','js/opening-adaptive.js','js/academy-adaptive.js','js/opening-repertoire.js','js/academy-repertoire.js','data/opening-errors.json','data/opening-plans.json','data/model-games.json','data/models.json','data/opening-orders.json','data/opening-lessons.json','js/academy.js','data/opening-curriculum.json','js/models.js','data/models.json','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 const ENGINE_FILES=/stockfish[^/]*\.(js|wasm)$/;
 
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});

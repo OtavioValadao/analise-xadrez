@@ -13,6 +13,7 @@
     "tree": "node tree.js",
     "plans": "node plans.js",
     "adaptive": "node adaptive.js",
+    "repertoire": "node repertoire.js",
     "upgrade": "node upgrade.js"
   },
   "devDependencies": {
