@@ -10,3 +10,5 @@ v3.3.0 f6fe987 Núcleo de aprendizado (etapa 1): currículo, nível por fase, do
 v3.4.0 40dc716 Núcleo de aprendizado (etapa 2): aberturas e variantes reconhecidas pela posição, repertório, estudo e treino da linha
 v3.5.0 f4f77ad Núcleo de aprendizado (etapa 3): partidas de referência de Fischer e Tal (CC0), ligadas ao repertório, acompanhar e adivinhar lances
 v3.5.1 54f64eb Precisão estimada: erros graves pesam mais e lances com a partida decidida ficam fora da média (recalculada sem reanálise)
+v3.6.0 a9dd8cc etapa 4: estruturas de peões, colunas e finais ampliados
+v3.11.0 02319b542125303ef53a98005bb62d09603aa7b9 Versão de referência para auditoria — Lance a Lance v3.11.0
