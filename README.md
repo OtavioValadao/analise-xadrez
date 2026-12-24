@@ -5,9 +5,9 @@ analisa cada lance com o Stockfish no próprio navegador e transforma os erros e
 
 **Site:** https://otaviovaladao.github.io/analise-xadrez/ (também aceita `?u=usuario`)
 
-## Fase 6 (candidata, ainda não publicada): repertório pessoal e evolução do jogador
+## V3.11.0: Academia de Aberturas (fase 6: repertório pessoal e evolução do jogador)
 
-Em Treino › Aberturas há agora **Repertório pessoal**, **Recomendações** e **Evolução por abertura**. A lógica está em `js/opening-repertoire.js` (módulo puro, testado em Node); a tela e a ligação com o resto do app, em `js/academy-repertoire.js`. A versão do app (`sw.js`) **não foi alterada**: a publicação depende de autorização.
+Em Treino › Aberturas há agora **Repertório pessoal**, **Recomendações** e **Evolução por abertura**. A lógica está em `js/opening-repertoire.js` (módulo puro, testado em Node); a tela e a ligação com o resto do app, em `js/academy-repertoire.js`. Versão publicada após validação e autorização.
 
 - **Repertório pessoal** (aba “Meu repertório”): para brancas e pretas o usuário escolhe *quero jogar* ou *quero estudar* (pode ser uma abertura que nunca jogou) e, dentro de cada uma, marca linhas: **variante preferida** (só nas suas variantes), **resposta a preparar** (só nas respostas do adversário) e **evitar** (qualquer linha). As escolhas não dependem das partidas. “Preferida” e “Preparar” dobram o peso dessas linhas no treino adaptativo, “Evitar” as tira do conteúdo novo e uma abertura escolhida pesa 1,5×.
 - **Partidas reais** (aba “Partidas reais”): cada partida importada é lida pela árvore da Academia (inclusive transposições). Mostra, por abertura e por lado (você joga × você enfrenta): resultados, variantes usadas com o estado delas no treino, saídas da teoria que custaram 10+ pontos de chance de vitória, respostas do adversário que causam dificuldade (2+ partidas, abaixo de 50%), posições em que a vantagem (60%+) caiu para 45% ou menos, e as aberturas mais jogadas, inclusive as que o catálogo ainda não cobre. As quedas de chance usam as avaliações que o app já calcula (motor): sem análise da partida, esse dado não aparece.
